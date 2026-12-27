@@ -2,6 +2,10 @@
 
 Ideias combinadas e ainda não feitas. Ao começar uma, mover pro código/commit e tirar daqui.
 
+## A PAUTA como vista alternativa da faixa (27/12/2026, talvez)
+A direção B de `design/regra-desenho/faixa.html`: as ondas de todos os ativadores numa régua de compassos. Ele: "é legal para acompanhar, talvez como visão alternativa, mas
+não vejo tanta utilidade". Só fazer se ele pedir.
+
 ## HANDOFF (2026-12-09, fim da rodada) — vídeo: inverter longo, ▶ liso, lugar atual (feitos) + conferir no app
 **Estado** (branch `roda-painel`): itens 1–3 do handoff anterior FEITOS (ver `DECISOES.md` 12-09): inverter em PEDAÇOS de 5 s com a
 falha visível (`vpos[5]`) e o % (`vpos[3]`); PRONTIDÃO no ▶ (sem 🔊); LUGAR ATUAL arrastando a agulha / knob MIDI `vpos:` (segue tocando).

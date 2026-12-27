@@ -1,0 +1,181 @@
+--- a/dash5.html
++++ b/dash5.html
+@@ -7313,17 +7313,20 @@
+ // LY = o design/prototipos-painel/clicavel/layout.js aprovado (daqui pra frente a versão que vale é esta); topo/veste = os dados reais → o
+ // grafo que o LY lê. O desenho (DOM) e os gestos vêm depois (rodadas 3 e 4).
+ // MAPA:início
++const DZ = new URLSearchParams(location.search).get('d') || '', DA = DZ.includes('a'), DB = DZ.includes('b');
++if (DZ) document.body.classList.add(...[...DZ].map(x => 'd-' + x));
+ const MAPA = (() => {
+ const LY = (() => {
+ const K = {WL: 184, RL: 32, VAOL: 26, HEAD: 20, HD: 18, ZH: 26, GAPL: 10, CAP: 4, RM: 16, RE: 29, REN: 31, INFO: 22, INFOM: 16, L1: 17, STUB: 5, WG: 24, SLOT: 6, TIRA: 24, SHELF: 28,
+   SAT_J: 168, SAT_JM: 68, SAT_C: 136, WMAX: 320, PASSA: 12};
++if (DA) Object.assign(K, {RL: 40, HEAD: 24, INFO: 26, L1: 20});
+ const cw = px => px * 0.602;   // DejaVu Sans Mono: avanço = 0,602 em
+ 
+ /* ── texto que o layout precisa medir (o desenho usa as mesmas funções) ── */
+ const sinal = k => k.off ? '‖' : k.fis != null && !k.p ? (k.fis < k.v ? '↑' : '↓') : k.p ? '●' : k.g || '';
+ const tagTxt = (k, big) => k.q == 'mao' ? '' : big ? (({midi: 'MIDI ', tec: 'TECLA ', som: 'SOM ', alt: '', ev: 'EVENTO '}[k.q] ?? '') + k.r + ' ' + sinal(k) + (k.mais ? ' +1' : ''))
+   : k.r + sinal(k) + (k.mais ? '+1' : '');
+-const tagW = (k, px = 10) => k.q == 'mao' ? 0 : Math.ceil(cw(px) * [...tagTxt(k)].length + 6);
++const tagW = (k, px = DA ? 13 : 10) => k.q == 'mao' ? 0 : Math.ceil(cw(px) * [...tagTxt(k)].length + 6);
+ const valW = k => k.os ? 0 : [...String(k.tx || (k.lista ? `${k.li + 1}/${k.lista} ▶▶` : '100'))].length;
+ 
+ /* ── geometria de uma caixa num modo e numa largura: alturas, linhas e plugues ── */
+@@ -7363,15 +7366,15 @@
+ }
+ /* largura mínima de uma caixa num modo (nenhum texto pode cortar) */
+ function minW(id, no, modo, nb = 0){
+-  const t12 = s => cw(12) * [...s].length, t11 = s => cw(11) * [...s].length;
++  const t12 = s => cw(DA ? 13 : 12) * [...s].length, t11 = s => cw(DA ? 13 : 11) * [...s].length;
+   let m = (modo == 'dob' ? t11(id + ' ' + no.nm) + 12 : t12(id + ' ' + no.nm) + 34);
+   if (no.ref && modo == 'cheia') m += t11(no.ref) + 4;   // (revisão, A6) a marca (▒, ↺) E o ■ no título
+   if (no.nv == 5) m = Math.max(m, t12(no.nm + ' ● NO AR') + 18);
+   if (modo == 'dob'){ for (const t of dobItens(no)) m = Math.max(m, t11(t.txt) + (t.k ? 9 : 0) + 10); return Math.ceil(m); }
+   const mini = modo != 'cheia';
+   for (const k of no.cs || []){
+-    const nv = [...k.n].length + 1 + (k.os ? Math.max(...k.os.map(o => [...o].length)) : valW(k));
+-    m = Math.max(m, cw(mini ? 11 : 12) * nv + 16 + (mini ? tagW(k) + 4 : 0) + nb);
++    const nv = [...k.n].length + 1 + (k.os ? Math.max(...k.os.map(o => [...o].length)) : valW(k)) + (DA && k.lo != null ? 8 : 0);
++    m = Math.max(m, cw(mini ? 11 : DA ? 13 : 12) * nv + 16 + (mini ? tagW(k) + 4 : 0) + nb);
+   }
+   const sem = x => x.replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, ' ');
+   if (modo == 'cheia') for (const x of no.inf || []) m = Math.max(m, cw(11) * [...sem(x)].length + 16 + (x.includes('class=bt') ? 4 * 10 : 0));
+@@ -8015,7 +8018,20 @@
+ svg.w path.on{stroke:var(--sel);stroke-width:5}svg.w path.cab.on{fill:var(--sel);stroke-width:0}.mapa.movendo .bx:not(.arr){pointer-events:none}.bx.arr{opacity:.75}.bx.arr>h3,.bx.arr.foco>h3{background:var(--hd);color:var(--tx)}.bx.arr.foco>h3 b{color:#fff}.mapa.movendo svg.w{z-index:9}`;
+   const host = h('div', {id: 'mapa'}), sh = host.attachShadow({mode: 'open'});
+   document.getElementById('top').after(host);
+-  sh.innerHTML = `<style>${CSS}</style><div id="vis"></div><div id="main"></div><div id="tk"></div><div id="ov"></div>`;
++  if (DA) host.classList.add('d-a');
++  sh.innerHTML = `<style>${CSS}
++:host(.d-a){--dim:#98a0a9;font-size:13px}
++:host(.d-a) .bx>h3,:host(.d-a) .cenas>h3{height:24px;font-size:13px}:host(.d-a) .bx>h3 .lg,:host(.d-a) .cenas>h3 .lg,:host(.d-a) .en1 .md,:host(.d-a) .info,:host(.d-a) .info [data-abre],:host(.d-a) .cenas div{font-size:13px}:host(.d-a) .bx>h3 [data-lg]{line-height:23px}
++:host(.d-a) .bx.sai>h3 .lg{color:var(--ar)}:host(.d-a) .en1{height:20px}:host(.d-a) .en1 .md b{color:#fff}:host(.d-a) .info [data-abre]{height:24px}
++:host(.d-a) .cheia .r{row-gap:2px;column-gap:4px}:host(.d-a) .cheia .bar,:host(.d-a) .cheia .seg{height:16px}:host(.d-a) .cheia .bar:before{content:"";position:absolute;inset:-6px 0}:host(.d-a) .seg i{border-color:#666}:host(.d-a) .bar{border-color:#666}
++:host(.d-a){--mao:#69727c}:host(.d-a) .tg.mao{color:var(--dim)}:host(.d-a) .cenas>h3{white-space:nowrap}:host(.d-a) .fxa{color:var(--c)}:host(.d-a) .pl .tg{font-size:13px;line-height:20px}:host(.d-a) .nv{font-size:13px}:host(.d-a) .nv kbd{font-size:13px}
++:host(.d-a) #vis .f,:host(.d-a) #tk{font-size:13px}
++.visao{position:absolute;left:0;right:0;top:0;display:flex;gap:18px;padding:2px 0 6px;border-bottom:1px solid var(--ln);overflow:hidden;font-size:13px}
++.vc{white-space:nowrap;margin-bottom:4px;color:var(--tx)}.vl{display:flex;flex-direction:column;flex-wrap:wrap;gap:3px 14px;max-height:92px;align-content:flex-start}
++.vf5{display:flex;gap:3px;align-items:center;height:20px}.vf5>b{width:12px}
++.vt{position:relative;width:34px;height:20px;border:1px solid #444;opacity:.55;cursor:pointer;background:#000}.vt .th{left:0;top:0;bottom:0;height:100%}.vt.na{border-color:#fff;opacity:1}.vt.fo{outline:2px solid var(--sel);opacity:1}.vt.of .th{opacity:.25}
++.vista5{margin-left:auto;text-align:right;font-size:13px;line-height:19px;white-space:nowrap}
++</style><div id="vis" class="${DA ? '' : ''}"></div><div id="main"></div><div id="tk"></div><div id="ov"></div>`;
+   const VIS = sh.getElementById('vis'), MAIN = sh.getElementById('main'), TKE = sh.getElementById('tk'), OV = sh.getElementById('ov');
+   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+   let on = false, T = null, G = null, L = null, sigD = '', tD = 0, segura = null, painel = null, qmSel = 0, midiRev = {}, VIVOS = [];
+@@ -8033,6 +8049,8 @@
+     const i = ctlStore().findIndex(c => c.id === m.id), n = i < 0 ? '' : String(i + 1), b = (m.b || [])[0] || '';
+     if (m.modo === 'botao') return {q: 'tec', r: 'BOT' + n};
+     if (m.modo === 'adsr') return {q: 'alt', r: 'ADSR' + n};
++    if (DA && m.modo === 'disparo' && m.ev) return {q: 'alt', r: evTxt(m.ev.src).replace('seção ', '').split(' (')[0]};
++    if (DA && (m.b || []).includes('lfo') && m.lfo && m.lfo.r) return {q: 'alt', r: m.lfo.r + ' bat'};
+     if (m.modo === 'disparo') return {q: 'alt', r: 'ENV' + n};
+     if ((m.b || []).includes('lfo')) return {q: 'alt', r: 'LFO' + n};
+     if (/^m\d$/.test(b)) return {q: 'alt', r: 'M' + b.slice(1)};
+@@ -8272,8 +8290,11 @@
+   }
+   function rowH(id, ci, k, modo, o = {}){
+     const v = vivo(k), pl = modo == 'cheia' && k.q != 'mao' ? `<span class="pl ${k.q}">${tagH(k)}</span>` : '', q = modo == 'cheia' ? '' : `<span class="q">${tagH(k)}</span>`;
+-    return `<div class="r ${k.q} ${o.cf ? 'cf' : ''} ${o.nb ? 'alvo' : ''}" data-k="${id}|${ci}" style="top:${o.y}px;height:${o.h}px">${pl}<span class="n">${o.nb ? `<i class="nb">${o.nb}</i>` : ''}${esc(o.nome || k.n)}</span><span class="v">${esc(valTxt(k, v))}</span>${modo == 'mini' ? '' : barH(k, v)}${q}</div>`;
++    return `<div class="r ${k.q} ${o.cf ? 'cf' : ''} ${o.nb ? 'alvo' : ''}" data-k="${id}|${ci}" style="top:${o.y}px;height:${o.h}px">${pl}<span class="n">${o.nb ? `<i class="nb">${o.nb}</i>` : ''}${esc(o.nome || k.n)}${DA && k.lo != null ? ` <span class="fxa">${k.lo}→${k.hi}</span>` : o.ve != null ? ` <b>vê-se ${o.ve}%</b>` : ''}</span><span class="v">${esc(valTxt(k, v))}</span>${modo == 'mini' ? '' : barH(k, v)}${q}</div>`;
+   }
++  // quanto de cada entrada APARECE: a ULTIMA da lista fica na frente e tapa as de antes. So' com a mistura normal e imagem que enche o quadro
++  function conta(no, i){ const E = no.en || []; if (E.some(e => !/^(normal|desligada)$/.test(e.md))) return null;
++    const on = e => e.md === 'desligada' ? 0 : vivo(e.c) / 100; let r = on(E[i]); for (let j = i + 1; j < E.length; j++) r *= 1 - on(E[j]); return Math.round(r * 100); }
+   const focoCaixa = () => !foco || !L ? null : L.caixas[foco.id] ? foco.id : (L.rep || {})[foco.id] || null;
+   // ── Q = OS BLOCOS DE VERDADE (falta antes da rodada 5, 2026-12-22): um bloco por FONTE de movimento — cada alterador da cena (com ou sem alvo:
+   // o que não move nada também aparece), o botão, o ADSR no fio, cada aparelho MIDI, cada EVENTO com as ações dele (moram no destino: acao) e a MÃO
+@@ -8435,7 +8456,7 @@
+     const nbDe = ci => { const i = al.findIndex(a => a.id == id && a.ci == ci); return i < 0 ? 0 : i + 1; };
+     let s = `<section class="bx ${m} ${fc ? 'foco' : ''} ${sai ? 'sai' : ''} ${no.off ? 'off' : ''} ${al.some(a => a.id == id) ? 'temalvo' : ''}" data-id="${id}" style="${sty}">`;
+     const nbC = nbDe(-1), bq = nbC ? (blocoSel() || {}).q : '';
+-    s += `<h3>${nbC ? `<i class="nb ${bq}" style="--c:var(--${bq})">${nbC}</i>` : ''}${sai ? '' : `<b>${id}</b>`}<span>${esc(no.nm)}</span>${m == 'dob' ? '' : `<span class="lg">${sai ? (PRE.cena ? '● NO AR (o do ar)' : '● NO AR') : `${no.ref ? `<span class="mk">${esc(no.ref)}</span>` : ''}<i data-lg="${id}" title="liga e desliga (0)">${no.off ? '‖' : '■'}</i>`}</span>`}</h3>`;
++    s += `<h3>${nbC ? `<i class="nb ${bq}" style="--c:var(--${bq})">${nbC}</i>` : ''}${sai ? '' : `<b>${id}</b>`}<span>${esc(no.nm)}</span>${m == 'dob' ? '' : `<span class="lg">${sai ? (PRE.cena ? '● NO AR (o do ar)' : DA && cs[0] ? `● NO AR ${Math.round(vivo(cs[0]) * masterVal())}%` : '● NO AR') : `${no.ref ? `<span class="mk">${esc(no.ref)}</span>` : ''}<i data-lg="${id}" title="liga e desliga (0)">${no.off ? '‖' : '■'}</i>`}</span>`}</h3>`;
+     s += `<div class="th" data-pv="${esc(pvKey(id))}" style="top:${g.th.y}px;height:${g.th.h}px;${m == 'dob' ? 'left:4px;right:4px' : ''}"></div>`;
+     if (m == 'cheia' && !sai) s += `<button class="jk" data-jk="${id}" tabindex="-1" style="top:${g.th.y + g.th.h / 2}px" title="manda esta imagem pra outra caixa: clique = a lista (mixer novo, mixer, saída, efeito) · arraste até a caixa" aria-label="manda esta imagem pra…">+</button>`;
+     if (m == 'dob'){
+@@ -8447,7 +8468,7 @@
+     g.ens.forEach(e => {
+       const en = no.en[e.i], ci = cs.length + e.i;
+       if (m == 'cheia'){ s += `<div class="en1" data-en="${id}|${ci}" title="clique: de onde vem, a mistura, desligar, tirar" style="top:${e.y}px"><b>${esc(en.nm)}</b><span>${esc(corta((G.nos[e.de || en.de] || {}).nm || '', Math.max(0, Math.floor((b.w - 26 - 7.3 * en.nm.length - 6.7 * (en.md.length + 2)) / 7.3))))}</span><span class="md">${esc(en.md)} ▾</span></div>`;
+-        s += rowH(id, ci, en.c, m, {y: e.y + LY.K.L1, h: e.h - LY.K.L1, cf: fci == ci, nb: nbDe(ci)}); }
++        s += rowH(id, ci, en.c, m, {y: e.y + LY.K.L1, h: e.h - LY.K.L1, cf: fci == ci, nb: nbDe(ci), ve: DA ? conta(no, e.i) : null}); }
+       else s += rowH(id, ci, en.c, m, {y: e.y, h: e.h, cf: fci == ci, nb: nbDe(ci), nome: `${en.nm} ${en.md}`});
+     });
+     g.inf.forEach((r, i) => { s += `<div class="info" style="top:${r.y}px;height:${r.h}px">${m == 'cheia' ? no.inf[i] : esc(no.infm || '')}</div>`; });
+@@ -8455,7 +8476,7 @@
+   }
+   function cenasH(b){
+     const n = Math.min(lastScenes.length, Math.floor((b.h - 24) / 18));
+-    return `<section class="cenas" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px"><h3 data-gaveta="1" title="abre a gaveta das cenas: criar, renomear, arquivo, cor da cena, transição" style="cursor:pointer"><b>CENAS ▾</b><span class="lg">clique = próxima</span></h3><div style="height:3px"></div>${lastScenes.slice(0, n).map(c => {
++    return `<section class="cenas" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px"><h3 data-gaveta="1" title="abre a gaveta das cenas: criar, renomear, arquivo, cor da cena, transição" style="cursor:pointer"><b>CENAS ▾</b><span class="lg">${DA ? 'clique: próx.' : 'clique = próxima'}</span></h3><div style="height:3px"></div>${lastScenes.slice(0, n).map(c => {
+       const ar = c.name == noAr, px = c.name == lastCue;
+       return `<div data-cena="${esc(c.name)}" style="color:${ar ? 'var(--ar)' : px ? 'var(--prox)' : 'var(--tx)'}">${esc(c.name)}${ar ? ' ●' : px ? ' ◆' : ''}</div>`; }).join('')}</section>`;
+   }
+@@ -8476,6 +8497,18 @@
+     if (PRE.cena){ const u = L.X.length - 1; s += `<div class="preq" style="left:-4px;top:-2px;width:${L.X[u] - L.gut[u] + 11}px;height:${L.H + 4}px"><span class="rot">PRÉ · ${esc(PRE.cena)}</span></div>`; }
+     return s;
+   }
++  function visaoH(){
++    const N = Object.entries(G.nos), dn = n => N.filter(([, x]) => x.nv == n).map(([r]) => r), tl = r => `<i class="vt ${foco && foco.id == r ? 'fo' : ''} ${G.nos[r].off ? 'of' : ''}" data-vg="${r}" title="${esc(r + ' ' + G.nos[r].nm)}"><span class="th" data-pv="${esc(pvKey(r))}"></span></i>`;
++    const fx = G.faixas.map(f => [f.l, f.etapas.filter(r => G.nos[r].nv == 2)]).filter(x => x[1].length), of = dn(2).filter(r => G.nos[r].off).length;
++    const bl = (n, t, c, h) => `<div class="vb5"><div class="vc"><b>${n} ${t}</b> ${c}</div><div class="vl">${h}</div></div>`, lin = r => `<div class="vf5">${r.map(tl).join('')}</div>`;
++    const en = dn(3).reduce((a, r) => a + (G.nos[r].en || []).length, 0);
++    return `<div class="visao">${bl(1, 'FONTE', dn(1).length, dn(1).map(r => lin([r])).join(''))}${bl(2, 'EFEITOS', `${dn(2).length} em ${fx.length} faixa${fx.length == 1 ? '' : 's'}${of ? ` · ${of} desligado${of > 1 ? 's' : ''}` : ''}`, fx.map(([l, e]) => `<div class="vf5"><b>${l}</b>${e.map(tl).join('')}</div>`).join(''))}${bl(3, 'MIX', `${en} entram`, lin(dn(3)))}${bl(4, 'GERAIS', dn(4).length, dn(4).length ? lin(dn(4)) : '')}${bl(5, 'SAÍDA', dn(5).length, lin(dn(5)))}<div class="vista5"></div></div>`; }
++  const pvVez = e => (G.nos[e.dataset.vg] || {}).nv >= 3 ? 0 : e.classList.contains('na') ? 1 : 2;   // o atlas leva 25: 1o mix/gerais/saida, depois o que esta' na tela
++  function marcaVista(){   // o que esta' na tela agora: borda branca, e a conta
++    const ro = MAIN.querySelector('.rola'), v = MAIN.querySelector('.vista5'); if (!ro || !v) return; const R = ro.getBoundingClientRect(); let n = 0, tot = 0;
++    for (const e of MAIN.querySelectorAll('[data-vg]')){ const b = MAIN.querySelector(`.bx[data-id="${e.dataset.vg}"]`); if (!b) continue; const r = b.getBoundingClientRect(), th = r.top + r.height * .3;
++      const d = r.left >= R.left - 4 && r.right <= R.right + 4 && r.top >= R.top - 4 && th <= R.bottom; tot++; n += d; e.classList.toggle('na', d); }
++    v.innerHTML = `<b>${n}</b> de ${tot}<br>na tela<br><span class="dim">faltam ${tot - n}</span>`; }
+   function lenteH(hh){
+     const id = foco && foco.id, no = id && G.nos[id]; if (!no) return '';
+     const cs = todos(no), rb = Math.max(36, Math.min(50, Math.floor((hh - 34) / Math.max(1, cs.length + XL.length))));
+@@ -8628,10 +8661,11 @@
+     if (!L){ MAIN.innerHTML = `<div class="msg">${Object.keys(G.nos).length ? 'o mapa não montou (avise: é bug)' : 'mesa vazia: Ctrl+K e escolha uma FONTE (câmera, vídeo, imagem)'}</div>`; VIVOS = []; VIS.innerHTML = visH(); return; }
+     const semFonte = !Object.values(T.un).some(u => u.kind === 'src' || u.kind === 'atom');   // (rodada 5) só saída/mix vazios: a dica da mesa vazia segue (era a do canvas)
+     const r0 = MAIN.querySelector('.rola'), sx = r0 ? r0.scrollLeft : 0, sy = r0 ? r0.scrollTop : 0;   // (rodada 6) refazer não perde onde a vista estava
+-    MAIN.innerHTML = `<div class="rola" style="height:${ha}px"><div class="mapa ${noQ() ? 'esc' : ''}" style="height:${L.H + (painel == 'qm' ? hp + 10 : 0)}px;width:${L.W}px;zoom:${zoom}">${mapaH()}${semFonte ? '<div class="msg" style="position:absolute;left:0;bottom:0;pointer-events:none">mesa sem fonte: Ctrl+K e escolha uma FONTE (câmera, vídeo, imagem)</div>' : ''}</div></div>${grande ? '<div class="veu" data-veu="1" title="clique fora = fecha (Esc)"></div>' : ''}${painel == 'lente' ? lenteH(hp) : painel == 'qm' ? qmH(hp) : painel == 'qml' ? lenteQH(hp) : ''}`;
++    const hv = DB ? 34 + 23 * Math.max(2, Math.min(4, Math.max(G.faixas.length, 1))) : 0;
++    MAIN.innerHTML = `${DB ? visaoH() : ''}<div class="rola" style="height:${ha - hv}px;top:${hv}px"><div class="mapa ${noQ() ? 'esc' : ''}" style="height:${L.H + (painel == 'qm' ? hp + 10 : 0)}px;width:${L.W}px;zoom:${zoom}">${mapaH()}${semFonte ? '<div class="msg" style="position:absolute;left:0;bottom:0;pointer-events:none">mesa sem fonte: Ctrl+K e escolha uma FONTE (câmera, vídeo, imagem)</div>' : ''}</div></div>${grande ? '<div class="veu" data-veu="1" title="clique fora = fecha (Esc)"></div>' : ''}${painel == 'lente' ? lenteH(hp) : painel == 'qm' ? qmH(hp) : painel == 'qml' ? lenteQH(hp) : ''}`;
+     VIS.innerHTML = visH(); TKE.innerHTML = tkH();
+     const usou = new Set();
+-    for (const th of MAIN.querySelectorAll('.th[data-pv]')){ const k = th.dataset.pv, pk = k + (th.closest('.painel') ? '|L' : '');
++    for (const th of MAIN.querySelectorAll('.th[data-pv]')){ const k = th.dataset.pv, pk = k + (th.closest('.painel') ? '|L' : th.closest('.visao') ? '|V' : '');
+       let c = PV.get(pk); if (!c){ c = document.createElement('canvas'); PV.set(pk, c); } usou.add(pk);
+       c.width = Math.max(2, th.clientWidth); c.height = Math.max(2, th.clientHeight); c.dataset.k = k; th.append(c); }
+     for (const pk of [...PV.keys()]) if (!usou.has(pk)) PV.delete(pk);   // (rodada 5, stress monkey) a prévia que saiu da vista (lente fechada, caixa
+@@ -8642,6 +8676,7 @@
+     const lc = MAIN.querySelector('.painel .r.cf'); if (lc) lc.scrollIntoView({block: 'nearest'});
+     const nk = MAIN.querySelector('.qb .nq.pk'); if (nk) nk.scrollIntoView({block: 'nearest', inline: 'nearest'});
+     andaQ(); andaL();
++    if (DB){ marcaVista(); rola.addEventListener('scroll', marcaVista, {passive: true}); for (const e of MAIN.querySelectorAll('[data-vg]')) e.onclick = () => focaEm(e.dataset.vg); }
+   }
+   // a caixa em foco à vista (com o zoom; emb = o que o Q cobre embaixo). Só quando o FOCO muda: arrastar a tela pra longe dele não é desfeito.
+   let focoVisto = '';
+@@ -8676,7 +8711,7 @@
+   // as PRÉVIAS: um pedido só (o atlas do motor), recortado pra cada caixa ("cover": a célula é 16:9, a caixa mini é mais larga)
+   function pedeAtlas(t){
+     if (atlas.busy || t - atlas.t < 125) return;
+-    const ks = [...new Set([...MAIN.querySelectorAll('.th canvas')].map(c => c.dataset.k))].slice(0, 25);
++    const ks = [...new Set((DB ? [...MAIN.querySelectorAll('.vt')].sort((a, b) => pvVez(a) - pvVez(b)).map(e => e.querySelector('canvas')).filter(Boolean) : [...MAIN.querySelectorAll('.th canvas')]).map(c => c.dataset.k))].slice(0, 25);
+     if (!ks.length) return;
+     atlas.busy = true; atlas.t = t;
+     fetch('/frame?which=atlas&fmt=rgba&src=' + encodeURIComponent(ks.join('|')), {cache: 'no-store'}).then(async r => {
+@@ -9335,3 +9370,16 @@
+ MIDI.pronto = true;   // SEMPRE a ultima linha: o script inteiro ja' declarou a mesa (ver midiAlvoExiste)
+ </script>
+ </html>
++
++<style>
++body.d-a #faders .fader.fxamt .f-fill{background:var(--tx)!important}
++body.d-a #blk,body.d-c #blk{background:#3a1517!important;background-image:none!important;box-shadow:none!important}body.d-a #blk::before,body.d-a #blk::after,body.d-c #blk::before,body.d-c #blk::after{display:none!important}
++body.d-c{--pnl:var(--s1);--pnl-edge:var(--line2);--pnl-sh:none;--keyb:var(--s1);--keyb-h:var(--s3);--well-sh:none;--panel-font:"DejaVu Sans Mono",ui-monospace,monospace;--sans:"DejaVu Sans Mono",ui-monospace,monospace;--r:0px;--r2:0px}
++body.d-c :is(#eq,#sos,.drawer,#left,.nmenu,#tpop,#toast),body.d-c :is(#eq,#sos,.drawer,#left,.nmenu,#tpop) *{border-radius:0!important;box-shadow:none!important;text-shadow:none!important;font-family:"DejaVu Sans Mono",ui-monospace,monospace!important;font-stretch:100%!important;letter-spacing:0!important}
++body.d-c :is(#eq,#sos,#left,.nmenu,#tpop) :is(b,span,small,button,label,h6,p,div,select,input,summary,em){font-size:13px!important}
++body.d-c :is(#eq .box,#eq .dh,.drawer .dh,#eq .seg button.on,#eq .kgroup,#eq .out-jan){background:var(--s1)!important;background-image:none!important}
++body.d-c #eq .box{border:1px solid var(--line2)!important}body.d-c .drawer .dh,body.d-c #eq .dh{background:var(--s3)!important;border-bottom:0!important}
++body.d-c #eq-tri{background:var(--bg)!important}body.d-c #eq .btn,body.d-c #left .btn{border:1px solid #666!important;background:none!important}
++body.d-c #left{border:1px solid var(--line2)!important;background:var(--s1)!important}body.d-c #scenes .pad{background:none!important;border:1px solid var(--line2)!important}body.d-c #scenes .pad.active{border-color:var(--live)!important;color:var(--live)!important}
++body.d-c #eq{width:min(700px,calc(100vw - 30px))!important;grid-template-columns:232px minmax(0,1fr)!important}body.d-c #eq :is(.k-lb,.k-val){max-width:none!important;overflow:visible!important;white-space:nowrap}
++</style>

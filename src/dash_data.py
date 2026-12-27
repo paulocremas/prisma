@@ -588,7 +588,8 @@ def env_ciclo(en, src, bpos, o=0.0):
     if r <= 0 or src not in ENV_BASE:
         return None
     s = r / ENV_BASE[src]
-    return env(float(en.get('a', 0) or 0) * s, float(en.get('d', 0.5) or 0.5) * s, r * ((bpos / r + o) % 1.0), float(en.get('h', 0) or 0) * s)
+    return env(float(en.get('a', 0) or 0) * s, float(en.get('d', 0.5) or 0.5) * s, r * ((bpos / r + o) % 1.0), float(en.get('h', 0) or 0) * s,
+               float(en.get('k', 0) or 0) * s, en.get('s'))
 
 
 def _h(k):
@@ -628,18 +629,22 @@ MOV_PRESETS = {
 }
 
 
-def env(a, d, x, h=0.0):
+def env(a, d, x, h=0.0, k=0.0, s=1.0):
     """ENVELOPE AD em batidas: x = batidas desde o disparo. Sobe em `a` (linear), cai em `d` (curva (1-t)^2: soco
-    rapido e cauda). Antes do disparo / depois do fim = 0. h = SEGURA (2026-12-06): fica no topo h batidas antes de cair (AHD)."""
+    rapido e cauda). Antes do disparo / depois do fim = 0. h = SEGURA (2026-12-06): fica no topo h batidas antes de cair (AHD).
+    k = ASSENTA, s = NIVEL (ADSR, 2026-12-27): do topo desce em k batidas ate' s, segura h ali e cai de s. k = 0 e s = 1 = o de antes."""
     if x < 0:
         return 0.0
     a, d, h = max(0.0, float(a or 0)), max(1e-3, float(d or 0.5)), max(0.0, float(h or 0))
+    k, s = max(0.0, float(k or 0)), 1.0 if s is None else max(0.0, min(1.0, float(s)))
     if x < a:
         return x / a
-    if x < a + h:
-        return 1.0
-    t = (x - a - h) / d
-    return (1.0 - t) ** 2 if t < 1 else 0.0
+    if x < a + k:
+        return 1.0 - (1.0 - s) * (x - a) / k
+    if x < a + k + h:
+        return s
+    t = (x - a - k - h) / d
+    return s * (1.0 - t) ** 2 if t < 1 else 0.0
 
 
 def btn_s(k):
@@ -1169,22 +1174,22 @@ def graph_pull(overlays, bindings, extra=()):
 # teste t6_contrato_dos_modulos confere que o canvas de verdade não tem NADA fora do contrato (porta, controle ou item de menu novo =
 # entra aqui primeiro). Portas = as do grafo (a/b/m/out; L = as camadas da mistura/saída; cv = o sinal de cada controle). (rodada 5: o canvas G6 saiu;
 # o 'evento' — relógio e som — saiu com ele: o evento mora no DESTINO, pelo L)
-# (rodada 6b, 2026-12-23) 'mover' e 'lugar automático' = a CAIXA no mapa (o lugar escolhido, mp): só no direito do mapa
+# (rodada 7, 2026-12-27) 'mover' = levar a CAIXA pra outra casa do mapa (o lugar escolhido, cs)
 _MENU_FONTE = ['pôr no ar', 'tirar do ar', 'fora da máscara', 'juntar as máscaras', 'mandar pra uma saída']   # (12-05) saída nova lendo o módulo
 MODULES = {
     'fonte': {'fam': ['fonte'], 'entra': {'m': 'img'}, 'sai': {'out': 'img'}, 'controles': ['addc', 'fundo', 'vbar', 'vgo', 'vpau', 'vrev', 'vnext'],   # vnext = ▶▶ o proximo da LISTA (12-20)   # fundo = sem | claro | escuro (12-17, so' imagem); addc = trocar a fonte (12-16: uma fonte = um arquivo; a bandeja saiu); (12-08) vbar = a barra do video (marca), vgo = ▶ da marca, vpau = pausa, vrev = inverter (a velocidade saiu)
               'recebe': ['tocar', 'proxima'],   # tocar = o EVENTO no ▶ (a cada kick recomeca na marca); proxima = o EVENTO no ▶▶ (12-20: o proximo da lista)
-              'menu': ['abrir na lente', 'mover', 'lugar automático', 'lista da fonte'] + _MENU_FONTE + ['cruzar com outra imagem', 'entrar no mix', 'máscara', 'preencher a tela', 'auto-nível', 'rebater', 'usar o som deste vídeo', 'duplicar', 'apagar']},
+              'menu': ['abrir na lente', 'mover', 'lista da fonte'] + _MENU_FONTE + ['cruzar com outra imagem', 'entrar no mix', 'máscara', 'preencher a tela', 'auto-nível', 'rebater', 'usar o som deste vídeo', 'duplicar', 'apagar']},
     'atomo': {'fam': list(ATOM_CATS) + ['outros'], 'entra': {'a': 'img', 'b': 'img', 'm': 'img', 'cv': 'cv'}, 'sai': {'out': 'img'},
               'controles': ['knob', 'rot', 'notch', 'btn', 'fader', 'cvj', 'led'], 'recebe': ['alterna', 'opcao:<knob>'],
-              'menu': ['abrir na lente', 'mover', 'lugar automático', 'mistura', 'entrada B sem cabo', 'semear agora', 'limpar agora', 'semeia sozinho em', 'limpa sozinho em',
+              'menu': ['abrir na lente', 'mover', 'mistura', 'entrada B sem cabo', 'semear agora', 'limpar agora', 'semeia sozinho em', 'limpa sozinho em',
                        'espelhar', 'variações', 'ler o fio A (cena antiga)', 'tirar “só na batida” (cena antiga)',
                        'só no assunto → máscara (cena antiga)', 'só no fundo → máscara (cena antiga)'] + _MENU_FONTE
                       + ['cruzar com outra imagem', 'entrar no mix', 'máscara', 'soltar da corrente', 'duplicar', 'apagar']},   # (12-22, painel novo) os gestos do canvas que viraram menu: entraNoMix, maskNode, soltaDaCorrente
     'mistura': {'fam': ['mistura'], 'entra': {'L': 'img', 'cv': 'cv'}, 'sai': {'out': 'img'}, 'controles': ['fader', 'eye', 'cvj'],
-                'recebe': ['alterna'], 'menu': ['abrir na lente', 'mover', 'lugar automático', 'renomear', 'virar saída', 'mandar pra uma saída', 'cruzar com outra imagem', 'entrar no mix', 'duplicar', 'apagar']},
+                'recebe': ['alterna'], 'menu': ['abrir na lente', 'mover', 'renomear', 'virar saída', 'mandar pra uma saída', 'cruzar com outra imagem', 'entrar no mix', 'duplicar', 'apagar']},
     'saida': {'fam': ['saida'], 'entra': {'L': 'img', 'cv': 'cv'}, 'sai': {}, 'controles': ['fader', 'eye', 'cvj'],
-              'recebe': ['alterna'], 'menu': ['abrir na lente', 'mover', 'lugar automático', 'renomear', 'virar mistura', 'no palco', 'posição e tamanho no palco', 'copiar saída', 'duplicar', 'apagar']},
+              'recebe': ['alterna'], 'menu': ['abrir na lente', 'mover', 'renomear', 'virar mistura', 'no palco', 'posição e tamanho no palco', 'copiar saída', 'duplicar', 'apagar']},
     'alterador': {'fam': ['alterador'], 'entra': {'trig': 'ev'}, 'sai': {'out': 'cv'}, 'controles': ['botao', 'frequencia', 'adsr'], 'recebe': [],   # adsr = o BOTAO ADSR (12-20: sobe/assenta/nivel/cai no proprio botao)
                   'menu': ['sinal', 'duplicar', 'apagar']},   # (rodada 5) sinal = a lente do bloco no Q
     'adsr': {'fam': ['alterador'], 'entra': {'in': 'cv'}, 'sai': {'out': 'cv'}, 'controles': ['adsr'], 'recebe': [],
@@ -1554,6 +1559,7 @@ if __name__ == '__main__':  # self-check (roda: python dash_data.py)
     v = [btn_step(bt, st, t, False, 1) for t in (0.02, 0.5, 1.2, 3.0)]
     assert v[0] > 0.9 and 0.4 < v[1] < 1 and 0 < v[2] < 0.4 and v[3] == 0.0, f'ADSR disparar: sobe, assenta, cai sozinho {v}'
     assert env(0.0, 0.5, 0.3, 0.5) == 1.0 and env(0.0, 0.5, 0.75, 0.5) == 0.25, 'SEGURA: fica no topo h batidas e depois cai'
+    assert [env(1, 2, x_, 1, 1, 0.5) for x_ in (0.5, 1, 1.5, 2, 2.9, 4, 5)] == [0.5, 1.0, 0.75, 0.5, 0.5, 0.125, 0.0], 'ADSR do envelope: sobe, assenta, segura no nivel, cai dele'
     assert env_ciclo({'a': 0, 'd': 0.5}, 'batida', 3.0) is None and env_ciclo({'r': 1, 'd': 0.5}, 'kick', 3.0) is None, 'sem r / fora do relogio'
     assert env_ciclo({'a': 0, 'd': 0.5, 'r': 0.5}, 'batida', 3.0) == 1.0 and env_ciclo({'a': 0, 'd': 0.5, 'r': 0.5}, 'batida', 3.5) == 1.0, 'r=1/2: 2 socos por batida'
     st = {}; fase_continua(st, 4, 10.0); o = fase_continua(st, 2, 10.0)

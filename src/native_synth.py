@@ -1092,6 +1092,10 @@ def _mod_value(v, m, levels, trk=None):
                 if dash_data.ev_ok(e.get('cond'), st['k'], salt=len(key)):
                     st['t'] = bp
             st['c'] = c
+        n = int((levels.get('btn_n') or {}).get(str(m.get('id') or ''), 0))   # o ▶ do envelope na faixa do dash (/btn): dispara SO' ele, na mao
+        if n > st.setdefault('n', n):
+            st['t'] = bp
+        st['n'] = n
         en = m.get('env') or {}
         try:
             r, bc, rel = _relogio_ciclo(levels, en, 0)
@@ -1100,7 +1104,7 @@ def _mod_value(v, m, levels, trk=None):
             o, bc = 0.0, bp
         x = dash_data.env_ciclo(en, src, bc, o)           # FREQUENCIA no envelope de relogio (env.r): repete sozinho, como LFO
         if x is None:
-            x = dash_data.env(en.get('a', 0), en.get('d', 0.5), bp - st['t'], en.get('h', 0))
+            x = dash_data.env(en.get('a', 0), en.get('d', 0.5), bp - st['t'], en.get('h', 0), en.get('k', 0), en.get('s'))
     else:
         x = min(1.0, max((_src_level(b, m, levels, trk) for b in m.get('b') or ()), default=0.0))
         if modo == 'segue' and isinstance(m.get('seg'), dict):
@@ -1203,6 +1207,8 @@ def _music_events(st, tp, mem, bars=PHRASE_BARS):
         ev.update({'secao:' + k: n for k, n in sc.n.items()})
     for k, n in (st.get('ev_man') or {}).items():
         ev[k] = ev.get(k, 0) + n
+        if k + '~' in ev:   # (o ▶ do kick tambem bate em quem ouve "sem som: segue o relogio")
+            ev[k + '~'] += n
     cm = mem.setdefault('cmp', {})   # COMPARADOR (plano fase 3): cada movimento vira o evento 'cmp:<id>', que sobe quando o sinal dele PASSA
     for mid, x in list(MV_OUT.items()):   # de 0,5 pra cima (histerese: arma em 0,6, desarma em 0,4 — o som nao faz tremer)
         if '@' in str(mid):               # (o lugar de um knob SEM FIM, nao um sinal)
@@ -7337,6 +7343,8 @@ def _selfcheck():
     assert near(_mod_value(0.3, pul, {'bpos': 11.0, 'ev': {'kick': 6}}), 0.25), 'mesmo id em outro knob no mesmo quadro = mesmo valor'
     assert _mod_value(0.3, pul, {'bpos': 12.0, 'ev': {'kick': 7}}) == 0.0, '2o kick: a condicao a cada 2 barra'
     assert near(_mod_value(0.3, pul, {'bpos': 13.0, 'ev': {'kick': 8}}), 1.0), '3o kick passa'
+    assert near(_mod_value(0.3, pul, {'bpos': 20.0, 'ev': {'kick': 8}, 'btn_n': {'tp': 1}}), 1.0), 'o ▶ da faixa (/btn) dispara o envelope sem evento'
+    assert near(_mod_value(0.3, pul, {'bpos': 20.5, 'ev': {'kick': 8}, 'btn_n': {'tp': 1}}), 0.25), 'um aperto = um disparo'
     duck = {'b': ['kick'], 'lo': 1.0, 'hi': 0.4}
     assert near(_mod_value(0.5, duck, {'kick': 1.0}), 0.4) and near(_mod_value(0.5, duck, {'kick': 0.0}), 1.0), 'faixa invertida = ducking'
     sg = {'b': ['subbass'], 'modo': 'segue', 'seg': {'a': 0, 'r': 1000}, 'lo': 0, 'hi': 1, 'id': 'sg'}

@@ -75,7 +75,7 @@ programa de VJ do usuário: fontes de imagem → módulos GLSL que respondem ao 
   sinal em `MV_OUT` → SSE `mv` + `mv_t`). Eventos = CONTADORES (`_music_events` → `state['ev']`). GRADE `/grid` → `grid_q` →
   `grid_apply`. Vocabulário em `dash_data` (`MOV_PRESETS`, `EVENTS`, `/vocab`). Alterador = item de `~ctl` com `mod.sinal`; `syncCtls`
   nunca apaga; `forEachMod`/`dropMod` tratam knob, extra (`mais`) e camada igual. Evento vira cabo: o cabo mora no DESTINO (`acao`).
-  Botão = `modo:'botao'` → `POST /btn` → `dash_data.btn_step` (espelho `btnStepJs`); com a forma dentro = `btn.adsr` + a/d/s/r (o da roda, 12-20; `isBtnAdsr`), sem = gate; ADSR no fio = `modo:'adsr'` + `ent` (`adsr_step`/`adsrStepJs`, `native._ctl_recipe`); idem `env_ciclo`/`envCiclo` e `lfo`/`lfoNow` (FREQUÊNCIA: `r` = batidas | `hz` = segundos, `periodo`/`lfoClk`): mudar os dois.
+  Botão = `modo:'botao'` → `POST /btn` → `dash_data.btn_step` (espelho `btnStepJs`); com a forma dentro = `btn.adsr` + a/d/s/r (o da roda, 12-20; `isBtnAdsr`), sem = gate; ADSR no fio = `modo:'adsr'` + `ent` (`adsr_step`/`adsrStepJs`, `native._ctl_recipe`); idem `env`/`envJs` (o ADSR do envelope: `k` = assenta, `s` = nível), `env_ciclo`/`envCiclo` e `lfo`/`lfoNow` (FREQUÊNCIA: `r` = batidas | `hz` = segundos, `periodo`/`lfoClk`): mudar os dois.
 - Testar o native: em segundo plano, `PRISMA_HIDDEN=1` (`PRISMA_GL_CHECK=1` religa a checagem do PyOpenGL). Com o app aberto: numa
   CÓPIA com `PRISMA_PORT` e HOME próprios + navegador de mentira e `--screen` (o padrão abre a webcam) — modelos
   `tests/escurece_motor.py`, `fechar_motor.py`, `video_motor.py` (leitor de vídeo sem GL: `medir_video.py`); editar o `tuning.py` pelo AST.
@@ -120,17 +120,21 @@ programa de VJ do usuário: fontes de imagem → módulos GLSL que respondem ao 
 - **MAPA** (painel novo, `PROMPT_DESIGN_3_IMPLEMENTA.md`; rodadas 1–5): bloco `MAPA` (layout puro, `MAPA.topo`/`MAPA.LY`; `tests/mapa_layout.py`, node do PATH ou `~/.local/node-*`) +
   `MAPAV` (desenho em Shadow DOM `#mapa`, depois do `#top`). Rodada 6a: o mapa é SOLTO (`LY.monta` com `livre`: toda caixa cheia, largura `K.WL`, nada dobra;
   o foco não move caixa) e a vista rola/arrasta/zoom (`zoom`, `poeZoom`, `mostra`, `vistaInicial` = H); a lente é modal (`.veu`). Faixas na ordem das entradas do mix.
-  Rodada 6b: a CAIXA LIVRE = `mp: [x, y]` (px do mapa, zoom 1) no ÁTOMO (bindings) ou na FILEIRA (fonte/mix/saída; `lugarDe`), o servidor guarda (`_mp`, ao lado do
-  `xy`, que é do G6 velho); o `LY.monta` põe a caixa lá (`b.solta`) e o `rota` acha caminho com `geral()`. Gestos no `MAPAV`: arrastar o título (`comecaMov`/`andaMov`/
-  `soltaMov`, `mov`), soltar no fio (`insereNoFio`: SÓ aquele fio), direito › mover (clique-clique), Alt+setas (`empurra`), lugar automático, paleta "arrumar o mapa". Prévias de toda
+  PLACA (27/12/2026, `DECISOES.md`): caixa = CASA `cs: [c, r]` no ÁTOMO (bindings) ou na FILEIRA (fonte/mix/saída; `lugarDe`), grupo = retângulo de casas em `~grp`; o servidor guarda (`_cs`).
+  Sem `cs` = casas automáticas; quem grava é `MAPAV.fixa` (no `mesaEnvia`, só se caixas/ligações mudaram: `pinSig`); `CEL` = as casas do último desenho (`solto()` esquece). `MAPA.LY`: `casas` →
+  `placa` (trilhas nos corredores) e `plano` (o que um movimento faz: troca/abre/recusa). Gestos no `MAPAV`: `comecaMov`/`andaMov`/`soltaMov`, `sacode`, pinos `.pn` (`data-jk` sai, `data-in` entra;
+  `julga` = a mesma conta pro mouse e pras letras `letras`/`mao`), chip/etiqueta (`noCt`), `laco`, `agrupa`, `empurra` (Alt+setas). Caixa ligada só entra numa trilha sacudida (`insereNoFio`).
+  Del = apaga o ESCOLHIDO (cabo `selF`/`fioSel`, caixas, ativador, moldura), Shift+Del = solta o movimento (lente e bancada: Del = a linha). Cor do cabo = a caixa de onde sai (`pintaCores`/`corF`). Barra na
+  caixa: clique só escolhe, arrastar muda, vertical move a caixa. Grupo novo = `novoMix`/`novoEf` → `molduraEm`. Prévias de toda
   etapa = UM pedido `/frame?which=atlas&src=k1|k2…` (≤25 células 192×108, 8 Hz, uma leitura PBO). Medir: `tests/medir_dash.py [--mapa]`, `tests/medir_previas.py`.
   TECLADO do mapa (rodada 4) = um `keydown` do `MAPAV` na CAPTURA da janela (`stopPropagation`: o Esc segurado segue); tabela `MAPAV.TECLAS` (`donoRepetido`), paleta `itensPal`
   (`Ctrl+K` tem também fonte nova, mixer, saída, receitas, a gaveta das cenas e as peles),
   ligar = `liga_` (nó novo no meio do fio: NÓ = ÁTOMO); `alvoMidi` = o controle em foco. Teste `t6_mapa_teclado` (os caminhos do show).
-  Q = `blocos()` (um por FONTE: alterador, botão, ADSR, MIDI, evento por `acao` = `evLigas`, MÃO; escolhido por `qmCh`; `MAPAV.abreBloco('c:<id>')`) → lente do bloco = painel `qml`
-  (`linhasQ`: o objeto da mesa se busca NA HORA, o SSE troca os objetos); `L` = `itensPal('mexe')` (+ eventos, entrada do mix). Testes `t6_mapa_q_blocos`, `t6_mapa_l_eventos`.
+  Q = `blocos()` (um por FONTE: alterador, botão, ADSR, MIDI, evento por `acao` = `evLigas`, MÃO; escolhido por `qmCh`; `MAPAV.abreBloco('c:<id>')`) → a BANCADA = painel `qml` (`lenteQH`, presa em cima da faixa,
+  sem véu, some com o ativador na mão; `linhasQ`: o objeto da mesa se busca NA HORA, o SSE troca os objetos; `r.fk` = o ponto da curva, `pontosQ`/`xPonto`). FAIXA = `faixaH` (ondas `andaOndas`, ▶ `aciona`/`podeB`,
+  na mão = `mao.F`: `abreAt` letras, `naMaoMouse` arrasto); teste `t6_faixa_bancada`. `L` = `itensPal('mexe')` (+ eventos, entrada do mix). Testes `t6_mapa_q_blocos`, `t6_mapa_l_eventos`.
   Lente da etapa = controles + EXTRAS (`extras(id)` → `XL`, foco.ci depois dos controles; recebe de = `saidasPara` + `plug`; entrada do mix = `entradaPal`; vídeo/fundo/fonte).
-  LIGAR na caixa (12-25): `+` da borda (`data-jk`) = clique `mandaPra` (lista) | arrasto (`largaFio`) → `ligaEm` (aceita o que o `saidasPara` aceita); `data-abre` = "+ entrada" do mixer / "← …" da saída.
+  LIGAR na caixa (12-25): o pino de saída (`data-jk`) = clique `mandaPra` (lista) | arrasto → `ligaEm` (aceita o que o `saidasPara` aceita); `data-abre` = "+ entrada" do mixer / "← …" da saída.
   O foco acha a caixa também pela FILEIRA (`focoDe`, `foco.rid`: `renameRowKey` muda a chave). Direito = `moduleMenu` (sem `t.lente` = abre a lente pela chave); soltos religam (`religa` → `poeDepois`).
   Testes: os ajudantes do mapa em `tests/dash_gestos.py` (`KX`/`RX`/`RK`/`SRCK`/`OUTK`, `mx`/`caixa`/`foca`/`linha`/`ci_de`, `_mapa_monta`/`_mapa_aj`); `GESTOS_SLOT=k` = portas próprias.
 - **Equipamento** (gaveta `#eq`): partes = `EQ_LIN`, nomes velhos = `EQ_GROUP`, luzes = `EQ_LUZ` (lê só o stream + `telaPoll`, 5 s com a gaveta aberta:

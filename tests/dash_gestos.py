@@ -193,7 +193,7 @@ def fixture(c):
       for (const k of Object.keys(lastBindings)) delete lastBindings[k];
       sel = { key: '', j: -1 }; msel.clear(); document.querySelectorAll('.nmenu').forEach(x => x.remove());
       if (!lastOverlays.some(o => !isTapKey(o.file))) lastOverlays.push({ file: 'webcam:/dev/video0', opacity: 1 });   // a semente do repo vem VAZIA (revisao geral R1)
-      lastOverlays.forEach((o, i) => { o.xy = [40, 160 + i * 300]; });
+      lastOverlays.forEach((o, i) => { o.xy = [40, 160 + i * 300]; delete o.cs; });
       const src = lastOverlays.find(o => !isTapKey(o.file)); if (!src) return 'sem fonte';
       const A = 'presets/atomos/Contornar.frag', B = 'presets/atomos/Matiz.frag';
       if (!lastShaderList.includes(A) || !lastShaderList.includes(B)) return 'sem atomos';
@@ -201,7 +201,7 @@ def fixture(c):
       const b = newNode('@' + a.id, [960, 160], newModule(B));
       newMix('out', '@' + b.id, [1340, 160]);
       const m = newMix('out', '@' + ensureRowId(src), [1340, 560]);
-      cvSig = ''; renderBoxes(); MAPAV.refaz(true); return 'ok'""")
+      cvSig = ''; renderBoxes(); MAPAV.solto(); MAPAV.refaz(true); return 'ok'""")   # (solto = as casas na ordem automatica)
     assert ok == 'ok', f'fixture: {ok}'
     time.sleep(0.5)
 
@@ -567,9 +567,9 @@ def t6_cabo_clique_clique(c):
     assert uses() == n0 and not c.js("return MAPAV.estado().pal"), 'Esc na lista devia desistir sem ligar'
     _f1_liga_l(c, m, 'giro')
     assert uses() == n0 + 1, f'Enter na lista nao ligou: {uses()} (era {n0})'
-    tecm(c, 'Delete')
+    tecm(c, 'Delete', mods=8)
     time.sleep(0.5)
-    assert uses() == n0, 'Del no controle ligado nao soltou o movimento'
+    assert uses() == n0, 'Shift+Del no controle ligado nao soltou o movimento'
     _f1_liga_l(c, m, 'giro')
     _f1_liga_l(c, m, 'opacidade')
     assert uses() == n0 + 2, f'dois controles no mesmo alterador = dois alvos dele: {uses()} (era {n0})'
@@ -617,18 +617,18 @@ def t6_sacudir_solta(c):
 @v6
 def t6_teclas_e_desfazer(c):
     """/v6 (os testes do canvas HTML portados): Delete apaga o escolhido e Ctrl+Z volta; Ctrl+D duplica sem fios (a copia fica escolhida).
-    (rodada 5, as teclas do mapa: Del sozinho só solta movimento — nunca apaga; Shift+Del apaga a etapa em foco; Ctrl+Z volta; Ctrl+D
+    (27/12/2026, "delete não funciona": Del apaga a etapa em foco; Shift+Del só solta movimento, nunca apaga; Ctrl+Z volta; Ctrl+D
     duplica e a cópia fica escolhida; Esc fecha a lente)"""
     m = c.js(f"return {RX('Matiz')}")
     foca(c, m, 0)
     g0 = graph(c)
-    tecm(c, 'Delete')
-    time.sleep(0.4)
-    assert graph(c) == g0, 'Del (sem Shift) apagou algo: devia só soltar o movimento do controle'
-    n0 = c.js("return lastOverlays.length")
     tecm(c, 'Delete', mods=8)
+    time.sleep(0.4)
+    assert graph(c) == g0, 'Shift+Del apagou algo: devia só soltar o movimento do controle'
+    n0 = c.js("return lastOverlays.length")
+    tecm(c, 'Delete')
     time.sleep(0.5)
-    assert c.js("return lastOverlays.length") == n0 - 1, 'Shift+Del nao apagou a etapa em foco'
+    assert c.js("return lastOverlays.length") == n0 - 1, 'Del nao apagou a etapa em foco'
     c.key('z', 2)
     time.sleep(0.6)
     assert c.js("return lastOverlays.length") == n0 and graph(c) == g0, 'Ctrl+Z nao trouxe de volta'
@@ -1064,12 +1064,12 @@ def t6_knob_jack(c):
     n2 = c.js(f"return knobsOf(stackOf({json.dumps(k2)})[0].file)[0]")
     _f1_liga_l(c, c.js(f"return {RX('Contornar')}"), c.js(f"return knobLabel({json.dumps(n2)})"))
     foca(c, m, ci)
-    tecm(c, 'Delete')
+    tecm(c, 'Delete', mods=8)
     time.sleep(0.5)
     r = c.js(f"return [!!(stackOf({json.dumps(k)})[0].mod || {{}})[{json.dumps(n)}], ((stackOf({json.dumps(k2)})[0].mod || {{}})[{json.dumps(n2)}] || {{}}).id]")
     assert not r[0] and r[1] == mid, f'a ligacao nao mudou de controle: {r} (id {mid})'
     foca(c, c.js(f"return {RX('Contornar')}"), ci_de(c, c.js(f"return {RX('Contornar')}"), c.js(f"return knobLabel({json.dumps(n2)})")))
-    tecm(c, 'Delete')
+    tecm(c, 'Delete', mods=8)
     time.sleep(0.5)
     assert not c.js(f"return !!(stackOf({json.dumps(k2)})[0].mod || {{}})[{json.dumps(n2)}]"), 'Del no controle ligado nao soltou'
 
@@ -1476,6 +1476,7 @@ def t6_mapa_desenho(c):
     time.sleep(0.4)
     v = c.js("return knobV(__mk.Contornar, stackOf(__mk.Contornar)[0], 'limiar')")
     assert abs(v - 0.75) < 0.03, f'arrastar a barra da lente devia levar o limiar a 0,75: {v}'
+    tecm(c, 'Escape'); time.sleep(0.3)   # (a lente aberta pode estar por cima da outra caixa)
     dois('Paleta')
     time.sleep(0.5)
     op = c.js(f"""const r = [...{sh}.querySelectorAll('.painel .r')].find(r => r.querySelector('.n').textContent === 'paleta');
@@ -1487,7 +1488,7 @@ def t6_mapa_desenho(c):
     assert abs(v - 0.625) < 0.01, f'clicar na 3ª opção devia escolher "mar" (0,625): {v}'
     c.click(*c.js(f"const r = {sh}.querySelector('[data-a=qm]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]"))
     time.sleep(0.5)
-    q = c.js(f"return [...{sh}.querySelectorAll('.nq .tg')].map(e => e.textContent)")
+    q = c.js(f"return [...{sh}.querySelectorAll('.nq')].map(e => e.textContent.trim())")
     assert any(t.startswith('LFO') for t in q), f'"quem mexe" devia listar o LFO: {q}'
     c.js("""const src = lastOverlays.find(o => !isTapKey(o.file) && !o.kind), ref = '@' + ensureRowId(src), antes = new Set(lastOverlays.map(chKey));
       newNode(ref, [2100, 1400], newModule(lastShaderList.find(x => x.endsWith('/Grao.frag')))); window.__gk = lastOverlays.map(chKey).find(k => !antes.has(k)); return 1""")
@@ -1511,7 +1512,7 @@ def tecm(c, key, code=None, vk=0, mods=0, sobe=True):   # uma tecla de verdade (
 @v6
 def t6_mapa_teclado(c):
     """(painel novo, PROMPT 3 rodada 4, 2026-12-22) o TECLADO do mapa novo (as teclas do clicável aprovado): setas andam entre as caixas e os
-    controles; − = mudam o valor de verdade (Shift = 10); 1–5 pulam pro nível; Z abre a lente, Q quem mexe (← → escolhe), Esc fecha;
+    controles; − = mudam o valor de verdade (Shift = 10); os números pulam pra coluna; Z abre a lente, Q quem mexe (← → escolhe), Esc fecha;
     Ctrl+K = a paleta (digitar filtra, Enter vai até a etapa); Enter = ligar um efeito DEPOIS (no meio do fio: quem lia a etapa passa a ler o
     novo); 0 liga/desliga; Shift+Del apaga; X pausa e Del solta o movimento; M = learn de um tiro no controle em foco; B segurado = o
     botão do controle; ? = as teclas, nenhuma com dois donos; P (PRÉ) e as letras de cena seguem no teclado de sempre."""
@@ -1563,9 +1564,11 @@ def t6_mapa_teclado(c):
         # → ← andam entre caixas; 1–5 = nível
         tecm(c, 'ArrowLeft')
         assert est()['foco']['id'] != rot('Contornar'), f'← devia sair da caixa: {est()}'
-        tecm(c, '5', 'Digit5', 53)
+        ult = 1 + c.js("return MAPAV.dados().L.E.cols")   # (a placa, 27/12: os números são as COLUNAS do cabeçalho; a última = as saídas)
+        assert ult <= 9, f'a cena do teste devia caber em 9 colunas: {ult}'
+        tecm(c, str(ult), f'Digit{ult}', 48 + ult)
         nv = c.js("const d = MAPAV.dados(); return d.G.nos[d.foco.id].nv")
-        assert nv == 5, f'5 devia pular pra SAÍDA: nível {nv}'
+        assert nv == 5, f'{ult} (a última coluna) devia pular pra SAÍDA: nível {nv}'
         tecm(c, '1', 'Digit1', 49)
         assert c.js("const d = MAPAV.dados(); return d.G.nos[d.foco.id].nv") == 1, '1 devia pular pra uma FONTE'
         # Z, Q, Esc
@@ -1609,8 +1612,8 @@ def t6_mapa_teclado(c):
         assert c.js(f"return (stackOf({NK_})[{NJ}] || {{}}).off") == 1, '0 devia desligar a etapa em foco'
         tecm(c, '0', 'Digit0', 48); time.sleep(0.4)
         assert not c.js(f"return (stackOf({NK_})[{NJ}] || {{}}).off"), '0 de novo devia ligar'
-        tecm(c, 'Delete', 'Delete', 46, 8); time.sleep(0.6)
-        assert not c.js("return Object.values(lastBindings).some(b => (b.shaders || []).some(s => /Neon\\.frag$/.test(s.file) && s.id && !window.__tinha))"), 'Shift+Del devia apagar o Neon'
+        tecm(c, 'Delete'); time.sleep(0.6)
+        assert not c.js("return Object.values(lastBindings).some(b => (b.shaders || []).some(s => /Neon\\.frag$/.test(s.file) && s.id && !window.__tinha))"), 'Del devia apagar o Neon'
         assert sorted(c.js("""const d = MAPAV.dados(), U = d.T.un, uid = r => U[r].uid, quem = r => Object.keys(U).filter(x => U[x].a === uid(r) || U[x].b === uid(r) || (U[x].L || []).some(l => l.a === uid(r))).map(x => (U[x].it ? U[x].it.id : U[x].key) + '|' + U[x].file), cont = Object.keys(d.G.nos).find(r => U[r].key === __mk.Contornar); return quem(cont)""")) == sorted(leitores), 'apagar o Neon devia fechar o fio de volta no Contornar'
         # X pausa, Del solta (o matiz da Paleta no LFO)
         c.js("const d = MAPAV.dados(), r = Object.keys(d.G.nos).find(r => d.T.un[r].key === __mk.Paleta), ci = d.G.nos[r].cs.findIndex(k => k._o.id.endsWith(':matiz')); MAPAV.focaEm(r, ci); return 1")
@@ -1620,8 +1623,8 @@ def t6_mapa_teclado(c):
         assert c.js("return stackOf(__mk.Paleta)[0].mod.matiz.pausa") == 1, 'X devia pausar o movimento do controle em foco'
         tecm(c, 'x'); time.sleep(0.3)
         assert not c.js("return stackOf(__mk.Paleta)[0].mod.matiz.pausa"), 'X de novo devia soltar a pausa'
-        tecm(c, 'Delete'); time.sleep(0.4)
-        assert not c.js("return !!(stackOf(__mk.Paleta)[0].mod || {}).matiz"), 'Del devia soltar o movimento do controle'
+        tecm(c, 'Delete', mods=8); time.sleep(0.4)
+        assert not c.js("return !!(stackOf(__mk.Paleta)[0].mod || {}).matiz"), 'Shift+Del devia soltar o movimento do controle'
         # L = quem mexe aqui: liga de volta no LFO que já está na cena
         tecm(c, 'l'); time.sleep(0.3)
         assert (est()['pal'] or {}).get('modo') == 'mexe', f'L devia abrir "quem mexe aqui": {est()}'
@@ -1848,11 +1851,12 @@ def t6_mapa_q_blocos(c):
         tecm(c, 'z'); time.sleep(0.2)
         bloco('c:' + c.js("return __solto"))
         assert est()['bloco']['alvos'] == 0, 'o alterador solto não move nada'
-        tecm(c, 'Delete', 'Delete', 46, 8); time.sleep(0.5)
-        assert not c.js("return ctlStore().some(x => x.id === __solto)"), 'Shift+Del no Q devia tirar o bloco (o alterador)'
-        x, y = c.js(f"const b = {sh}.querySelector('.qb .nq').getBoundingClientRect(); return [b.x + b.width / 2, b.y + 10]")
-        c.click(x, y); c.click(x, y, clicks=2); time.sleep(0.4)
-        assert est()['painel'] == 'qml', f'2 cliques num bloco deviam abrir a lente dele: {est()}'
+        tecm(c, 'Delete'); time.sleep(0.5)
+        assert not c.js("return ctlStore().some(x => x.id === __solto)"), 'Del no Q devia tirar o bloco (o alterador)'
+        x, y = c.js(f"const b = {sh}.querySelector('#fx .nq .tg').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]")
+        c.click(x, y); time.sleep(0.3)
+        c.click(*mx(c, '#fx .nq.pk [data-bq]')); time.sleep(0.4)
+        assert est()['painel'] == 'qml', f'▴ no chip escolhido devia abrir a bancada: {est()}'
         tecm(c, 'q'); time.sleep(0.2)
         assert est()['painel'] is None, 'Q fecha tudo'
     finally:
@@ -2005,7 +2009,7 @@ def t6_mapa_solto(c):
     c.js(f"const r = {sh}.querySelector('.rola'); r.scrollLeft = 0; r.scrollTop = 0; return 1"); time.sleep(0.2)
     pt = c.js(f"""const s = {sh}, ro = s.querySelector('.rola'), R = ro.getBoundingClientRect();
       for (let y = R.top + ro.clientHeight - 12; y > R.top + 40; y -= 14) for (let x = R.left + 300; x < R.left + ro.clientWidth - 40; x += 20){{ const t = s.elementFromPoint(x, y);
-        if (t && t.closest('.rola') && !t.closest('.bx, .cenas, .shelf, .sat, .tira, .nv, button, [data-k], [data-id], [data-cena]')) return [x, y]; }}
+        if (t && t.closest('.rola') && !t.closest('.bx, .cenas, .shelf, .sat, .tira, .nv, button, [data-k], [data-id], [data-cena], .vz, .pf')) return [x, y]; }}
       return null""")
     assert pt, 'não achei fundo vazio no mapa'
     f0 = est()['foco']
@@ -2037,109 +2041,95 @@ def t6_mapa_solto(c):
     assert v['z'] == 1 and v['x'] == 0, f'H devia voltar à vista inicial (100%, o começo): {v}'
 
 
+# ---- a PLACA (27/12/2026): a caixa mora numa CASA (coluna, linha), as trilhas saem de pinos, a faixa dos ativadores embaixo
+def _placa(c):   # Paleta e Contornar lendo a fonte, Grão lendo o Contornar; à vista a 60%; os ajudantes
+    _mapa_monta(c); c.js("undoStack.length = 0; return 1")
+    m = c.js("const b = MAPAV.sh.querySelector('.rola').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]")
+    c.send('Input.dispatchMouseEvent', type='mouseWheel', x=m[0], y=m[1], deltaX=0, deltaY=200, modifiers=2); time.sleep(0.3)
+    c.js("const r = MAPAV.sh.querySelector('.rola'); r.scrollLeft = 0; r.scrollTop = 0; return 1"); time.sleep(0.2)
+    est, rot = _mapa_aj(c)[:2]
+    casas = lambda: c.js("const d = MAPAV.dados(), e = MAPAV.estado().casas; return Object.fromEntries(Object.entries(e).map(([r, v]) => [(d.T.un[r].row || {}).id || d.T.un[r].key, v]))")
+    le = lambda m: c.js(f"return (lastOverlays.find(x => x.id === __mkId['{m}']) || {{}}).file")
+    cs = lambda m: c.js(f"const o = lastOverlays.find(x => x.id === __mkId['{m}']); return (stackOf(chKey(o))[0] || {{}}).cs || null")
+    def ponto(x, y):   # um ponto do mapa (px do desenho) na tela
+        return c.js(f"const ro = MAPAV.sh.querySelector('.rola'), R = ro.getBoundingClientRect(), z = MAPAV.estado().vista.z; return [R.left + {x} * z - ro.scrollLeft, R.top + {y} * z - ro.scrollTop]")
+    def casa(col, lin):   # o meio do alto da casa (coluna, linha), na tela
+        x, y = c.js(f"const L = MAPAV.dados().L; return [L.X[{col}] + L.wd[{col}] / 2, L.Y[{lin}] + 10]")
+        return ponto(x, y)
+    n_un = lambda: c.js("return undoStack.length")
+    return est, rot, casas, le, cs, ponto, casa, n_un
+
+
 @v6
-def t6_mapa_arrasta(c):
-    """(rodada 6b, 2026-12-23, pedido dele: "caixa livre + soltar no fio") MOVER A CAIXA: arrastar pelo título leva a caixa (o lugar fica no ÁTOMO,
-    mp; só ela mexe; ela fica em foco) e o lugar sobrevive ao eco do servidor e ao REABRIR; soltar em cima do fio Contornar → Grão liga ali (o
-    Grão lê o novo, o novo lê o Contornar; um Ctrl+Z volta tudo); sem segurar o clique: direito › mover (a caixa segue o mouse, o clique solta);
-    Alt+↓ = 20 px, Shift+Alt+→ = 100; Esc no meio do arrasto = volta; direito › lugar automático tira o lugar; a paleta "arrumar o mapa" tira todos."""
-    sh = "MAPAV.sh"
-    _mapa_monta(c)
-    est, rot, rid, nome, lente, extra, escolhe, xy = _mapa_aj(c)
-    ids = {m: rid(m) for m in ('Paleta', 'Contornar', 'Grao')}
-    rotI = lambda m: c.js(f"const d = MAPAV.dados(); return Object.keys(d.G.nos).find(r => (d.T.un[r].row || {{}}).id === {json.dumps(ids[m])} && d.T.un[r].kind === 'atom') || null")
-    mp = lambda m: c.js(f"const o = lastOverlays.find(x => x.id === {json.dumps(ids[m])}); return o ? (stackOf(chKey(o))[0] || {{}}).mp || null : 'sem fileira'")
-    le = lambda m: c.js(f"return (lastOverlays.find(x => x.id === {json.dumps(ids[m])}) || {{}}).file")
-    caixa = lambda r: c.js(f"const b = MAPAV.dados().L.caixas[{json.dumps(r)}]; return b && [b.x, b.y, !!b.solta]")
-    todas = lambda: c.js("const L = MAPAV.dados().L; return Object.fromEntries(Object.entries(L.caixas).map(([r, b]) => [r, [b.x, b.y]]))")
-    SCR = f"const ro = {sh}.querySelector('.rola'), R = ro.getBoundingClientRect(), z = MAPAV.estado().vista.z, scr = (x, y) => [R.left + x * z - ro.scrollLeft, R.top + y * z - ro.scrollTop];"
-    def afasta():   # zoom 60% e o começo do mapa: tudo à vista (o gesto e o zoom juntos)
-        c.js(f"const r = {sh}.querySelector('.rola'); r.scrollLeft = 0; r.scrollTop = 0; return 1")
-        m = c.js(f"const b = {sh}.querySelector('.rola').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]")
-        c.send('Input.dispatchMouseEvent', type='mouseWheel', x=m[0], y=m[1], deltaX=0, deltaY=200, modifiers=2); time.sleep(0.3)
-        c.js(f"const r = {sh}.querySelector('.rola'); r.scrollLeft = 0; r.scrollTop = 0; return 1"); time.sleep(0.2)
-        assert est()['vista']['z'] < 0.8, f'Ctrl+roda devia afastar: {est()["vista"]}'
-    def titulo(r):   # o meio do título da caixa r (na tela)
-        p = c.js(f"const e = {sh}.querySelector('.bx[data-id=\"{r}\"] > h3'); if (!e) return null; const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]")
-        assert p, f'sem o título de {r}'
-        return p
-    def livre():   # um ponto do FUNDO à vista, longe de todo fio (30 px do mapa) e das bordas da vista (lá a vista rola)
-        p = c.js(SCR + f"""const L = MAPAV.dados().L, d = (px, py, [ax, ay], [bx, by]) => {{ const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)) : 0; return Math.hypot(px - ax - t * dx, py - ay - t * dy); }};
-          for (let my = 60; my < 3000; my += 20) for (let mx = 200; mx < 4000; mx += 20){{ const [x, y] = scr(mx, my);
-            if (x < R.left + 60 || y < R.top + 60 || x > R.left + ro.clientWidth - 60 || y > R.top + ro.clientHeight - 60) continue;
-            const t = {sh}.elementFromPoint(x, y); if (!t || !t.closest('.rola') || t.closest('.bx, .cenas, .shelf, .tira, .nv, button')) continue;
-            if (L.fios.every(f => f.pts.slice(1).every((q, i) => d(mx, my, f.pts[i], q) >= 30))) return [x, y, mx, my]; }}
-          return null""")
-        assert p, 'não achei fundo livre longe dos fios'
-        return p
-    afasta()
-    rP, rC, rG = rotI('Paleta'), rotI('Contornar'), rotI('Grao')
-    c.js(f"MAPAV.focaEm({json.dumps(rC)}); return 1"); time.sleep(0.3)
-    # 1. arrastar pelo título: só ela mexe, o lugar fica no átomo, ela fica em foco
-    antes, b0, g, P = todas(), caixa(rP), titulo(rP), livre()
-    z = est()['vista']['z']
-    c.drag([g, ((g[0] + P[0]) / 2, (g[1] + P[1]) / 2), (P[0], P[1])]); time.sleep(0.6)
-    m1 = mp('Paleta')
-    assert m1, f'arrastar o título devia gravar o lugar no átomo: {mp("Paleta")}'
-    ex, ey = b0[0] + (P[0] - g[0]) / z, b0[1] + (P[1] - g[1]) / z
-    assert abs(m1[0] - ex) <= 3 and m1[1] >= ey - 3, f'a caixa devia ficar onde soltei ({ex:.0f}, {ey:.0f}; ou logo abaixo, se encavalava): {m1}'
-    assert caixa(rP) == [m1[0], m1[1], True], f'o mapa devia pôr a caixa no lugar gravado: {caixa(rP)} × {m1}'
-    depois = todas()
-    assert {r: v for r, v in depois.items() if r != rP} == {r: v for r, v in antes.items() if r != rP}, 'mover uma caixa mexeu em outras'
-    assert est()['foco']['id'] == rP and est()['painel'] is None, f'a caixa arrastada fica em foco (e o soltar não abre nada): {est()["foco"]} {est()["painel"]}'
-    assert le('Paleta') == c.js("return window.__srcRef"), 'só mover (longe de fio) não religa nada'
-    time.sleep(1.2); c.js("MAPAV.refaz(true); return 1"); time.sleep(0.3)
-    assert mp('Paleta') == m1, f'o lugar não sobreviveu ao eco do servidor: {mp("Paleta")}'
-    # 2. soltar em cima do fio Contornar → Grão: liga ali (só aquele fio); um Ctrl+Z volta
-    rP = rotI('Paleta')
-    alvo = c.js(SCR + f"""const f = MAPAV.dados().L.fios.find(f => f.de === {json.dumps(rC)} && f.para === {json.dumps(rG)}); if (!f) return null;
-      let best = null; f.pts.slice(1).forEach((q, i) => {{ const p = f.pts[i], l = Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]); if (!best || l > best[2]) best = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, l]; }});
-      return scr(best[0], best[1])""")
-    assert alvo, 'não achei o fio Contornar → Grão'
-    g = titulo(rP)
-    def olha(i):   # (FOTOA=<pasta>: a foto da caixa andando em cima do fio aceso)
-        if i == 2 and os.environ.get('FOTOA'):
-            open(os.path.join(os.environ['FOTOA'], 'arrasta-fio.png'), 'wb').write(base64.b64decode(c.send('Page.captureScreenshot', format='png')['data']))
-        return est()['mov']
-    viu = c.drag([g, ((g[0] + alvo[0]) / 2, (g[1] + alvo[1]) / 2), tuple(alvo), tuple(alvo)], check=olha)
-    assert viu[-1] and viu[-1]['fio'] >= 0, f'em cima do fio, o fio devia acender: {viu}'
-    time.sleep(0.6)
-    if os.environ.get('FOTOA'):
-        open(os.path.join(os.environ['FOTOA'], 'arrasta-ligado.png'), 'wb').write(base64.b64decode(c.send('Page.captureScreenshot', format='png')['data']))
-    assert le('Grao') == '@' + ids['Paleta'] and le('Paleta') == '@' + ids['Contornar'], f'soltar no fio devia ligar ali: Grão lê {le("Grao")}, Paleta lê {le("Paleta")}'
-    assert mp('Paleta'), 'soltar no fio também grava o lugar'
-    c.js("undo(); return 1"); time.sleep(0.6)
-    assert le('Grao') == '@' + ids['Contornar'] and le('Paleta') == c.js("return window.__srcRef") and mp('Paleta') == m1, \
-        f'um Ctrl+Z devia voltar tudo (fios e lugar): Grão {le("Grao")}, Paleta {le("Paleta")} {mp("Paleta")}'
-    c.js("redo(); return 1"); time.sleep(0.6)
-    assert le('Grao') == '@' + ids['Paleta'], 'refazer devia religar no fio'
-    # 3. clique-clique: direito › mover; a caixa segue o mouse sem botão; o clique solta
-    rP = rotI('Paleta')
-    c.click(*titulo(rP), button='right'); time.sleep(0.4)
+def t6_placa_casas(c):
+    """(placa, 27/12/2026: "blocos limitados para onde eu posso arrastar… ordenado, teclado oriented") MOVER A CAIXA = trocar de CASA. Cena em que
+    ninguém mexeu não grava casa nenhuma (nem com um knob); arrastar pra casa ocupada TROCA as duas; a fonte não sai da coluna das fontes e o efeito não
+    entra na delas; no corredor abre uma coluna; Esc = nada; direito › mover faz o mesmo sem segurar; Alt+setas também; cada gesto = UM Ctrl+Z; as
+    casas voltam ao REABRIR; a paleta "arrumar o mapa" tira todas."""
+    c.js("for (const o of lastOverlays) delete o.cs; for (const B of Object.values(lastBindings)) for (const x of (B && B.shaders) || []) delete x.cs; delete lastBindings['~grp']; MAPAV.solto(); sendOverlays(true); sendBindings(true); MAPAV.refaz(true); return 1"); time.sleep(0.4)
+    guardou = lambda: c.js("return [lastOverlays.filter(o => o.cs).length + Object.values(lastBindings).reduce((n, B) => n + ((B && B.shaders) || []).filter(x => x.cs).length, 0), lastOverlays.length]")
+    c.js(f"const k = {KX('Matiz')}; const C = CTRL[Object.keys(CTRL).find(i => i.startsWith('bar:' + k + ':') && !i.endsWith(':opacity'))]; C.set(0.31); (C.io || C).touch && (C.io || C).touch(); (C.io || C).commit(); return 1"); time.sleep(0.5)
+    assert guardou()[0] == 0, f'mexer num knob não é mexer no mapa: não devia gravar casa: {guardou()}'
+    est, rot, casas, le, cs, ponto, casa, n_un = _placa(c)
+    ids = c.js("return __mkId")
+    P, C, G = ids['Paleta'], ids['Contornar'], ids['Grao']
+    # 1. ocupada = as duas trocam
+    a, n0, g = casas(), n_un(), caixa(c, rot('Paleta'))
+    viu = c.drag([g, casa(*a[C]), casa(*a[C])], check=lambda i: est()['mov']); time.sleep(0.5)
+    assert viu[-1] and viu[-1]['txt'], f'arrastando, a dica devia dizer o que vai acontecer: {viu}'
+    b = casas()
+    assert b[P] == a[C] and b[C] == a[P], f'soltar em cima do Contornar devia trocar as duas: {a} → {b}'
+    assert {k: v for k, v in b.items() if k not in (P, C)} == {k: v for k, v in a.items() if k not in (P, C)}, f'a troca mexeu em outra caixa: {a} → {b}'
+    assert cs('Paleta') == b[P] and guardou()[0] >= 4, f'a casa devia ficar gravada (a de todas): {cs("Paleta")} {guardou()}'
+    assert le('Paleta') == c.js("return __srcRef") and le('Grao') == '@' + C, 'mover não religa nada'
+    assert est()['foco']['id'] == rot('Paleta') and est()['painel'] is None and n_un() == n0 + 1, f'fica em foco, sem abrir nada, um passo só: {est()["foco"]} {n_un() - n0}'
+    c.js("undo(); return 1"); time.sleep(0.5)
+    assert casas() == a, f'um Ctrl+Z devia devolver as casas: {a} → {casas()}'
+    c.js("redo(); return 1"); time.sleep(0.5)
+    assert casas() == b, 'refazer devia trocar de novo'
+    # 2. os limites
+    src = c.js(f"return {RK(SRCK)}"); sid = c.js(f"return MAPAV.dados().T.un[{json.dumps(src)}].row.id")
+    c.drag([caixa(c, src), casa(2, 0), casa(2, 0)]); time.sleep(0.4)
+    assert casas()[sid][0] == 0 and casas() == b, f'a fonte não sai da coluna das fontes: {casas()[sid]}'
+    c.drag([caixa(c, rot('Paleta')), casa(0, 0), casa(0, 0)]); time.sleep(0.4)
+    assert casas()[P][0] >= 1 and casas()[sid] == b[sid], f'o efeito não entra na coluna das fontes: {casas()[P]}'
+    if casas() != b:   # (o mais perto que ela pode chegar é a 1ª coluna dos efeitos)
+        c.js("undo(); return 1"); time.sleep(0.5)
+    assert casas() == b, f'um Ctrl+Z devia devolver: {b} → {casas()}'
+    # 3. Esc no meio = nada
+    g = caixa(c, rot('Paleta')); c.drag([g, casa(*b[C])], cancel=True); time.sleep(0.4)
+    assert casas() == b and not est()['mov'], 'Esc devia devolver a caixa'
+    # 4. o corredor = abre uma coluna (o Grão sai de depois do Contornar pra uma coluna nova antes dele)
+    k = b[C][0]
+    x, y = c.js(f"const L = MAPAV.dados().L; return [(L.X[{k}] + L.wd[{k}] + L.X[{k + 1}]) / 2, L.Y[{b[C][1]}] + 20]")
+    c.drag([caixa(c, rot('Paleta')), tuple(ponto(x, y)), tuple(ponto(x, y))]); time.sleep(0.5)
+    d = casas()
+    assert d[C][0] < d[P][0] < d[G][0], f'soltar no corredor devia pôr a Paleta numa coluna entre o Contornar e o Grão: {b} → {d}'
+    c.js("undo(); return 1"); time.sleep(0.5)
+    assert casas() == b, 'um Ctrl+Z devia fechar a coluna'
+    # 5. sem segurar: direito › mover, e o clique solta
+    c.click(*caixa(c, rot('Paleta')), button='right'); time.sleep(0.4)
     it = c.js("const b = [...document.querySelectorAll('.nmenu.ctxm .nm-it')].find(b => b.querySelector('b').textContent === 'mover'); if (!b) return null; const q = b.getBoundingClientRect(); return [q.x + q.width / 2, q.y + q.height / 2]")
     assert it, 'o direito na caixa devia ter "mover"'
     c.click(*it); time.sleep(0.3)
-    Q = livre()
-    for k in range(1, 7):
-        c.mouse('mouseMoved', it[0] + (Q[0] - it[0]) * k / 6, it[1] + (Q[1] - it[1]) * k / 6); time.sleep(0.03)
-    m = est()['mov']
-    assert m and m['clique'] and m['xy'], f'depois de "mover", a caixa devia seguir o mouse: {m}'
-    c.mouse('mousePressed', Q[0], Q[1], 'left', 1, 1); c.mouse('mouseReleased', Q[0], Q[1], 'left', 1, 0); time.sleep(0.6)
-    m3 = mp('Paleta')
-    assert not est()['mov'] and abs(m3[0] - (Q[2] - 24)) <= 3 and m3[1] >= Q[3] - 13, f'o clique devia soltar a caixa ali ({Q[2] - 24}, {Q[3] - 10}): {m3} {est()["mov"]}'
-    assert le('Grao') == '@' + ids['Paleta'], 'soltar longe de fio não desliga nada'
-    # 4. Alt+setas
-    c.js(f"MAPAV.focaEm({json.dumps(rotI('Paleta'))}); return 1"); time.sleep(0.3)
-    tecm(c, 'ArrowDown', mods=1); time.sleep(0.4)
-    assert mp('Paleta') == [m3[0], m3[1] + 20], f'Alt+↓ = 20 px: {mp("Paleta")} (antes {m3}) ' + str(c.js("return [!!document.querySelector('.nmenu, .wheel'), typeof drawer !== 'undefined' && !!drawer, MAPAV.estado().foco, MAPAV.estado().mov, document.activeElement && document.activeElement.tagName]"))
-    tecm(c, 'ArrowRight', mods=9); time.sleep(0.4)
-    m4 = mp('Paleta')
-    assert m4 == [m3[0] + 100, m3[1] + 20], f'Shift+Alt+→ = 100 px: {m4}'
-    # 5. Esc no meio do arrasto = volta (nada grava)
-    rP = rotI('Paleta'); g = titulo(rP)
-    c.drag([g, (g[0] + 120, g[1] + 60)], cancel=True); time.sleep(0.5)
-    assert mp('Paleta') == m4 and caixa(rP)[:2] == m4 and not est()['mov'], f'Esc devia devolver a caixa: {mp("Paleta")} {caixa(rP)}'
-    # 6. o lugar volta ao REABRIR
+    Q = casa(*b[C])
+    for i in range(1, 7):
+        c.mouse('mouseMoved', it[0] + (Q[0] - it[0]) * i / 6, it[1] + (Q[1] - it[1]) * i / 6); time.sleep(0.03)
+    assert est()['mov'] and est()['mov']['clique'], f'depois de "mover", a caixa devia seguir o mouse: {est()["mov"]}'
+    c.mouse('mousePressed', *Q, 'left', 1, 1); c.mouse('mouseReleased', *Q, 'left', 1, 0); time.sleep(0.5)
+    assert casas() == a and not est()['mov'], f'o clique devia soltar ali (trocar de volta): {casas()}'
+    # 6. Alt+setas = uma casa; na beirada não sai
+    foca(c, rot('Contornar')); q0 = casas()
+    dy = 1 if q0[P][1] > q0[C][1] else -1
+    for _ in range(abs(q0[P][1] - q0[C][1])):
+        tecm(c, 'ArrowDown' if dy > 0 else 'ArrowUp', mods=1); time.sleep(0.35)
+    q1 = casas()
+    assert q1[C] == q0[P] or q1[C][1] == q0[C][1] + dy, f'Alt+↓/↑ devia andar uma casa: {q0} → {q1}'
+    for _ in range(12):
+        tecm(c, 'ArrowLeft', mods=1); time.sleep(0.12)
+    assert casas()[C][0] >= 1, f'Alt+← não passa da 1ª coluna dos efeitos: {casas()[C]}'
+    # 7. REABRIR = como estava
+    q = casas(); c.js("window.__ids = 0; localStorage.setItem('__t_mk', JSON.stringify(__mkId)); return 1"); time.sleep(1.0)
     c.send('Page.reload'); time.sleep(1.0)
     for _ in range(60):
         time.sleep(0.15)
@@ -2149,26 +2139,421 @@ def t6_mapa_arrasta(c):
         except RuntimeError:
             pass
     time.sleep(0.5)
-    rP = rotI('Paleta')
-    assert mp('Paleta') == m4 and caixa(rP) == [m4[0], m4[1], True], f'reabrir devia trazer a caixa no lugar: {mp("Paleta")} {caixa(rP)}'
-    # 7. direito › lugar automático
-    c.js(f"MAPAV.focaEm({json.dumps(rP)}); return 1"); time.sleep(0.3)
-    c.click(*xy(f'.bx[data-id="{rP}"] > h3'), button='right'); time.sleep(0.4)
-    it = c.js("const b = [...document.querySelectorAll('.nmenu.ctxm .nm-it')].find(b => b.querySelector('b').textContent === 'lugar automático'); if (!b) return null; const q = b.getBoundingClientRect(); return [q.x + q.width / 2, q.y + q.height / 2]")
-    assert it, 'com lugar escolhido, o direito devia ter "lugar automático"'
-    c.click(*it); time.sleep(0.6)
-    assert mp('Paleta') is None and not caixa(rotI('Paleta'))[2], f'"lugar automático" devia tirar o lugar: {mp("Paleta")}'
-    # 8. a paleta: arrumar o mapa (tira todos)
-    for m in ('Paleta', 'Contornar'):
-        c.js(f"MAPAV.focaEm({json.dumps(rotI(m))}); return 1"); time.sleep(0.3)
-        tecm(c, 'ArrowDown', mods=1); time.sleep(0.4)
-        assert mp(m), f'Alt+↓ devia dar um lugar a {m}'
-    tecm(c, 'k', mods=2); time.sleep(0.3)
-    c.send('Input.insertText', text='arrumar o mapa'); time.sleep(0.3)
+    c.js("window.__mkId = JSON.parse(localStorage.getItem('__t_mk')); localStorage.removeItem('__t_mk'); return 1")
+    assert casas() == q, f'reabrir devia trazer as casas: {q} → {casas()}'
+    # 8. a paleta: arrumar o mapa
+    tecm(c, 'k', mods=2); time.sleep(0.3); c.send('Input.insertText', text='arrumar o mapa'); time.sleep(0.3)
     assert est()['pal']['n'] >= 1, 'a paleta devia ter "arrumar o mapa"'
     tecm(c, 'Enter'); time.sleep(0.6)
-    assert mp('Paleta') is None and mp('Contornar') is None, f'"arrumar o mapa" devia tirar todos os lugares: {mp("Paleta")} {mp("Contornar")}'
-    assert not c.js("return lastOverlays.some(o => o.mp) || Object.values(lastBindings).some(B => ((B && B.shaders) || []).some(x => x.mp))"), 'sobrou lugar escolhido'
+    assert guardou()[0] == 0, f'"arrumar o mapa" devia tirar todas as casas: {guardou()}'
+
+
+@v6
+def t6_placa_abrir(c):
+    """(placa, 27/12/2026; as fotos no motor pegaram) ABRIR uma cena em que ninguém mexeu: a 1ª pintura vem com a mesa pela metade (as fileiras sem os
+    efeitos), e as caixas que faltavam entravam como novas, fora das molduras. Agora o mapa sai igual ao de antes de fechar, e nada é gravado."""
+    limpa = "for (const o of lastOverlays) delete o.cs; for (const B of Object.values(lastBindings)) for (const x of (B && B.shaders) || []) delete x.cs; delete lastBindings['~grp']; "
+    c.js(limpa + "MAPAV.solto(); undoing = true; sendOverlays(true); sendBindings(true); undoing = false; MAPAV.solto(); MAPAV.refaz(true); return 1"); time.sleep(1.5)
+    foto = lambda: c.js("const e = MAPAV.estado(); return [e.casas, e.grupos.map(g => [g.t, g.cs]), lastOverlays.some(o => o.cs) || Object.values(lastBindings).some(B => ((B && B.shaders) || []).some(x => x.cs))]")
+    c.js("MAPAV.solto(); MAPAV.refaz(true); return 1"); a = foto()
+    assert any(g[0].startswith('EFEITOS') for g in a[1]) and not a[2], f'a cena sem casa gravada devia nascer com a moldura dos efeitos: {a}'
+    for vez in (1, 2):
+        c.send('Page.reload'); time.sleep(1.0)
+        for _ in range(60):
+            time.sleep(0.15)
+            try:
+                if c.js(f"return !!(MAPAV.on && MAPAV.dados().L && Object.keys(MAPAV.dados().G.nos || {{}}).length >= {len(a[0])})"):
+                    break
+            except RuntimeError:
+                pass
+        time.sleep(1.5); b = foto()
+        assert b == a, f'abrir de novo ({vez}) mudou o mapa ou gravou casa: {a} → {b}'
+
+
+@v6
+def t6_placa_trilhas(c):
+    """(placa, 27/12/2026) A TRILHA pelos pinos: puxar do pino de saída até uma caixa liga (a dica diz o que vai acontecer), puxar a ponta que já
+    chega e soltar no vazio tira, puxar pra outra caixa leva; clicar no pino abre a lista; soltar no vazio não faz nada. SACUDIR uma caixa ligada solta
+    ela da corrente (que se fecha) e ela vai pra prateleira; sacudida e solta em cima de uma trilha, entra nela. Um Ctrl+Z por gesto. Pelo teclado: S e
+    a letra liga, E escolhe de onde vem, I põe no meio de uma trilha."""
+    est, rot, casas, le, cs, ponto, casa, n_un = _placa(c)
+    ids = c.js("return __mkId"); P, C, G = ids['Paleta'], ids['Contornar'], ids['Grao']; src = c.js("return __srcRef")
+    sai = lambda m: mx(c, f'.pn[data-jk="{rot(m)}"]')
+    ent = lambda m: mx(c, f'.pn[data-in="{rot(m)}|0"]')
+    corpo = lambda m: mx(c, f'.bx[data-id="{rot(m)}"] > .th')
+    def par(a, b):   # os dois pontos, com a vista já parada (achar um rola a vista e tira o outro do lugar)
+        a(), b(); r = [tuple(a()), tuple(b())]
+        assert r == [tuple(a()), tuple(b())], 'os dois não cabem na vista'
+        return r
+    volta = lambda: (c.js("undo(); return 1"), time.sleep(0.5))
+    # 1. do pino de saída da Paleta até o Grão: o Grão passa a ler a Paleta
+    n0 = n_un(); p, q = par(lambda: sai('Paleta'), lambda: corpo('Grao')); c.drag([p, q, q]); time.sleep(0.5)
+    assert le('Grao') == '@' + P and n_un() == n0 + 1, f'puxar do pino da Paleta até o Grão devia ligar, num passo: {le("Grao")} {n_un() - n0}'
+    volta(); assert le('Grao') == '@' + C, 'um Ctrl+Z devia voltar a trilha'
+    # 2. a ponta que chega no Grão, solta no vazio = tira; Esc = nada
+    v = c.js("const r = MAPAV.sh.querySelector('.rola').getBoundingClientRect(); return [r.right - 60, r.bottom - 60]")
+    assert c.js(f"const t = MAPAV.sh.elementFromPoint({v[0]}, {v[1]}); return !t.closest('.bx')"), 'o canto da vista devia estar vazio'
+    c.drag([ent('Grao'), tuple(v)], cancel=True); time.sleep(0.4)
+    assert le('Grao') == '@' + C, 'Esc no meio não tira a trilha'
+    c.drag([ent('Grao'), tuple(v), tuple(v)]); time.sleep(0.5)
+    assert le('Grao') not in ('@' + C, '@' + P, src), f'soltar a ponta no vazio devia tirar a trilha: {le("Grao")}'
+    volta(); assert le('Grao') == '@' + C, 'um Ctrl+Z devia voltar a trilha'
+    # 3. do pino de saída pro vazio = nada; clique = a lista
+    g0 = graph(c); c.drag([sai('Paleta'), tuple(v), tuple(v)]); time.sleep(0.4)
+    assert graph(c) == g0, 'soltar a saída no vazio não muda nada'
+    c.click(*sai('Paleta')); time.sleep(0.4)
+    assert est()['pal'], 'clicar no pino de saída devia abrir a lista'
+    tecm(c, 'Escape'); time.sleep(0.2)
+    eco = lambda: c.js("lastOverlays = JSON.parse(JSON.stringify(lastOverlays)); lastBindings = JSON.parse(JSON.stringify(lastBindings)); return 1")   # o stream troca os objetos da mesa no MEIO do gesto (com o PC carregado a ligação sumia)
+    # 4. sacudir o Contornar (fonte → Contornar → Grão): sai, e a corrente se fecha
+    def sacode(m, fim):
+        x, y = caixa(c, rot(m)); c.mouse('mouseMoved', x, y); c.mouse('mousePressed', x, y, 'left', 1, 1)
+        for k in range(7):
+            for i in range(1, 5):
+                c.mouse('mouseMoved', x + (45 if k % 2 else -45) * (i / 4) - (0 if k % 2 else 0), y, 'left', 0, 1)
+        viu = est()['mov']
+        if fim:
+            for i in range(1, 9):
+                c.mouse('mouseMoved', x + (fim[0] - x) * i / 8, y + (fim[1] - y) * i / 8, 'left', 0, 1)
+        time.sleep(0.05); fio = est()['mov']; eco(); c.mouse('mouseReleased', *(fim or (x, y)), 'left', 1, 0); time.sleep(0.6)
+        return viu, fio
+    n0 = n_un(); viu, _ = sacode('Contornar', None)
+    assert viu and viu['sac'], f'sacudir devia soltar a caixa da corrente: {viu}'
+    assert le('Grao') == src and le('Contornar') != src, f'a corrente devia se fechar sem o Contornar: Grão lê {le("Grao")}, Contornar lê {le("Contornar")}'
+    assert n_un() == n0 + 1, f'sacudir = um passo de desfazer: {n_un() - n0}'
+    # 5. da prateleira, I põe de volta no meio da trilha fonte → Grão; pelo mouse volta o mesmo
+    volta(); assert le('Grao') == '@' + C and le('Contornar') == src, 'um Ctrl+Z devia devolver a caixa pra corrente'
+    alvo = c.js(f"""const L = MAPAV.dados().L, f = L.fios.find(f => f.de === {json.dumps(rot('Contornar'))} && f.para === {json.dumps(rot('Grao'))}); if (!f) return null;
+      let best = null; f.pts.slice(1).forEach((q, i) => {{ const p = f.pts[i], l = Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]); if (!best || l > best[2]) best = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, l]; }}); return [best[0], best[1]]""")
+    assert alvo, 'não achei a trilha Contornar → Grão'
+    viu, fio = sacode('Paleta', tuple(ponto(*alvo)))
+    assert fio and fio['fio'], f'sacudida e em cima da trilha, ela devia acender: {fio}'
+    assert le('Paleta') == '@' + C and le('Grao') == '@' + P, f'solta em cima da trilha, a Paleta devia entrar entre o Contornar e o Grão: {le("Paleta")} {le("Grao")}'
+    volta(); assert le('Grao') == '@' + C and le('Paleta') == src, 'um Ctrl+Z devia voltar tudo'
+    # 6. as letras
+    def letra(t, txt, faz=True):   # abre as letras (S, E, I) e aperta a do destino que diz txt
+        tecm(c, t); time.sleep(0.3); m = est()['mao']
+        assert m, f'{t.upper()} devia mostrar as letras'
+        a = [x for x in m['al'] if txt in x[1]]
+        assert a, f'{t.upper()}: sem destino "{txt}": {m["al"]}'
+        if faz:
+            eco()
+        for k in a[0][0] if faz else ():
+            tecm(c, k)
+        time.sleep(0.4)
+    foca(c, rot('Paleta')); letra('s', '→ ' + rot('Grao'))
+    assert le('Grao') == '@' + P and not est()['mao'], f'S e a letra do Grão devia ligar: {le("Grao")}'
+    volta(); foca(c, rot('Grao')); letra('e', rot('Paleta') + ' ')
+    assert le('Grao') == '@' + P, f'E no Grão e a letra da Paleta devia ligar: {le("Grao")}'
+    volta(); foca(c, rot('Paleta')); letra('i', 'e ' + rot('Grao'))
+    assert le('Paleta') == '@' + C and le('Grao') == '@' + P, f'I e a letra da trilha devia pôr a Paleta no meio: {le("Paleta")} {le("Grao")}'
+    volta(); foca(c, rot('Paleta')); g0 = graph(c); letra('s', '→ ' + rot('Grao'), faz=False); tecm(c, 'Escape'); time.sleep(0.3)
+    assert graph(c) == g0 and not est()['mao'], 'Esc desiste das letras sem ligar nada'
+
+
+@v6
+def t6_placa_grupos(c):
+    """(placa, 27/12/2026: "os dois nos grupos") o mapa já nasce com as molduras das faixas; Shift+arrastar no fundo escolhe caixas; Ctrl+G faz o
+    grupo e pede o nome; o grupo muda de casa inteiro (arrastar o nome, ou Alt+setas); F2 troca o nome; × apaga só a MOLDURA; tudo volta com Ctrl+Z."""
+    est, rot, casas, le, cs, ponto, casa, n_un = _placa(c)
+    ids = c.js("return __mkId"); P, C = ids['Paleta'], ids['Contornar']
+    assert est()['grupos'], 'o mapa devia nascer com as molduras das faixas'
+    def laco(a, b):   # Shift + arrastar no fundo
+        for kind, x, y, bt, n in [('mouseMoved', *a, 'none', 0), ('mousePressed', *a, 'left', 1)] + [('mouseMoved', a[0] + (b[0] - a[0]) * k / 8, a[1] + (b[1] - a[1]) * k / 8, 'left', 1) for k in range(1, 9)] + [('mouseReleased', *b, 'left', 0)]:
+            c.send('Input.dispatchMouseEvent', type=kind, x=x, y=y, button=bt, buttons=n, clickCount=0 if kind == 'mouseMoved' else 1, modifiers=8)
+        time.sleep(0.4)
+    cx = lambda r: c.js(f"const b = MAPAV.dados().L.caixas[{json.dumps(r)}]; return [b.x, b.y, b.w, b.h]")
+    a, b = cx(rot('Paleta')), cx(rot('Contornar'))
+    laco(ponto(min(a[0], b[0]) - 26, min(a[1], b[1]) + 40), ponto(max(a[0] + a[2], b[0] + b[2]) - 30, max(a[1] + a[3], b[1] + b[3]) - 20))
+    assert set(est()['escol']) >= {rot('Paleta'), rot('Contornar')} or len(est()['escol']) >= 2, f'o laço devia escolher as duas: {est()["escol"]}'
+    n0 = n_un(); tecm(c, 'g', mods=2); time.sleep(0.4); c.send('Input.insertText', text='BASE'); tecm(c, 'Enter'); time.sleep(0.5)
+    g = [x for x in est()['grupos'] if x['t'] == 'BASE']
+    assert g, f'Ctrl+G e o nome deviam fazer o grupo BASE: {est()["grupos"]}'
+    dentro = lambda v, q: q[0] <= v[0] < q[0] + q[2] and q[1] <= v[1] < q[1] + q[3]
+    assert dentro(casas()[P], g[0]['cs']) and dentro(casas()[C], g[0]['cs']), f'as duas deviam estar dentro: {casas()} {g}'
+    assert c.js("return (lastBindings['~grp'] || {shaders: []}).shaders.some(x => x.nome === 'BASE')"), 'o grupo devia estar gravado na cena'
+    # muda de casa inteiro
+    q0, g0 = casas(), g[0]['cs']
+    i = c.js("return MAPAV.dados().L.E.gr.findIndex(g => g.t === 'BASE')")
+    c.click(*mx(c, f'.gr[data-g="{i}"] h3')); time.sleep(0.3)
+    assert est()['grupo'] == g[0]['id'], f'clicar no nome devia escolher o grupo: {est()["grupo"]}'
+    tecm(c, 'ArrowRight', mods=1); time.sleep(0.5)
+    q1, g1 = casas(), [x for x in est()['grupos'] if x['t'] == 'BASE'][0]['cs']
+    assert g1 != g0 and [q1[P][k] - g1[k] for k in (0, 1)] == [q0[P][k] - g0[k] for k in (0, 1)] and [q1[C][k] - g1[k] for k in (0, 1)] == [q0[C][k] - g0[k] for k in (0, 1)], \
+        f'Alt+→ devia levar o grupo inteiro: {g0} → {g1}, {q0} → {q1}'
+    c.js("undo(); return 1"); time.sleep(0.5)
+    assert casas() == q0 and [x for x in est()['grupos'] if x['t'] == 'BASE'][0]['cs'] == g0, 'um Ctrl+Z devia devolver o grupo'
+    # nome
+    i = c.js("return MAPAV.dados().L.E.gr.findIndex(g => g.t === 'BASE')"); c.click(*mx(c, f'.gr[data-g="{i}"] h3')); time.sleep(0.3)
+    tecm(c, 'F2', 'F2', 113); time.sleep(0.3); c.send('Input.insertText', text='FUNDO'); tecm(c, 'Enter'); time.sleep(0.5)
+    assert [x for x in est()['grupos'] if x['t'] == 'FUNDO'], f'F2 devia trocar o nome: {est()["grupos"]}'
+    # × = só a moldura
+    q, le0 = casas(), le('Paleta')
+    i = c.js("return MAPAV.dados().L.E.gr.findIndex(g => g.t === 'FUNDO')")
+    c.click(*mx(c, f'.gr[data-g="{i}"] [data-gx]')); time.sleep(0.5)
+    assert not [x for x in est()['grupos'] if x['t'] == 'FUNDO'] and casas() == q and le('Paleta') == le0, f'× devia apagar só a moldura: {est()["grupos"]}'
+    c.js("undo(); return 1"); time.sleep(0.5)
+    assert [x for x in est()['grupos'] if x['t'] == 'FUNDO'], 'um Ctrl+Z devia trazer a moldura'
+
+
+@v6
+def t6_placa_faixa(c):
+    """(placa, 27/12/2026: "faixa sempre à vista") a FAIXA de baixo: um chip por ativador; arrastar o chip até um controle liga (a dica diz o que sai);
+    a etiqueta de um controle arrastada até outro muda de lugar, e solta fora do mapa solta; pelo teclado, Q, o ativador, S e a letra do controle."""
+    est, rot, casas, le, cs, ponto, casa, n_un = _placa(c)
+    c.js("newCtl({ kind: 'lfo' }, [40, 2000]); window.__lfo = ctlStore()[ctlStore().length - 1].id; MAPAV.refaz(true); return 1"); time.sleep(0.6)
+    c.js(f"MAPAV.focaEm({json.dumps(rot('Paleta'))}); return 1"); time.sleep(0.3)
+    F = c.js("const f = MAPAV.sh.getElementById('fx'), r = f.getBoundingClientRect(); return [r.width, r.height, innerWidth, r.bottom - innerHeight]")
+    assert 30 <= F[1] <= 60 and F[0] > F[2] * .9, f'a faixa devia estar à vista, de ponta a ponta: {F}'
+    i = c.js("return MAPAV.estado().blocos.indexOf('c:' + __lfo)")
+    assert i >= 0, f'o LFO novo devia ter um chip: {est()["blocos"]}'
+    ci = lambda nm: c.js(f"return MAPAV.dados().G.nos[{json.dumps(rot('Paleta'))}].cs.findIndex(k => k._o.id.endsWith(':{nm}'))")
+    quem = lambda nm: c.js(f"return ((stackOf(__mk.Paleta)[0].mod || {{}}).{nm} || {{}}).id || null")
+    lin = lambda nm: mx(c, f'.mapa [data-k="{rot("Paleta")}|{ci(nm)}"]')
+    lfo = c.js("return __lfo"); outro = c.js("return knobsOf(stackOf(__mk.Paleta)[0].file).find(n => n !== 'matiz' && n !== 'opacity' && MAPAV.dados().G.nos[%s].cs.some(k => k._o.id.endsWith(':' + n) && k._o.liga))" % json.dumps(rot('Paleta')))
+    assert outro, 'a Paleta devia ter outro controle que aceita movimento'
+    n0 = n_un(); lin('matiz'); c.drag([mx(c, f'#fx [data-mv="{i}"]'), lin('matiz'), lin('matiz')]); time.sleep(0.5)
+    assert quem('matiz') == lfo and n_un() == n0 + 1, f'arrastar o chip até o matiz devia ligar, num passo: {quem("matiz")} {n_un() - n0}'
+    tg = lambda nm: mx(c, f'.mapa [data-k="{rot("Paleta")}|{ci(nm)}"] .tg')
+    n0 = n_un(); lin(outro); c.drag([tg('matiz'), lin(outro), lin(outro)]); time.sleep(0.5)
+    assert quem(outro) == lfo and quem('matiz') is None and n_un() == n0 + 1, f'a etiqueta arrastada devia mudar de controle, num passo: {quem(outro)} {quem("matiz")} {n_un() - n0}'
+    fx = c.js("const r = MAPAV.sh.getElementById('fx').getBoundingClientRect(); return [r.right - 200, r.top + r.height / 2]")
+    c.drag([tg(outro), tuple(fx), tuple(fx)]); time.sleep(0.5)
+    assert quem(outro) is None, f'solta fora do mapa, devia soltar: {quem(outro)}'
+    # teclado: Q, escolhe o bloco, S, a letra
+    tecm(c, 'q'); time.sleep(0.3)
+    for _ in range(20):
+        if est()['bloco'] and est()['bloco']['chave'] == 'c:' + lfo:
+            break
+        tecm(c, 'ArrowRight'); time.sleep(0.1)
+    assert est()['bloco']['chave'] == 'c:' + lfo, f'→ na faixa devia chegar no LFO: {est()["bloco"]}'
+    tecm(c, 's'); time.sleep(0.3); m = est()['mao']
+    a = m and [x for x in m['al'] if 'matiz' in x[1] and rot('Paleta') in x[1]]
+    assert a, f'S na faixa devia dar uma letra ao matiz da Paleta: {m}'
+    c.js("lastOverlays = JSON.parse(JSON.stringify(lastOverlays)); lastBindings = JSON.parse(JSON.stringify(lastBindings)); return 1")   # (o stream trocou os objetos no meio)
+    for k in a[0][0]:
+        tecm(c, k)
+    time.sleep(0.5)
+    assert quem('matiz') == lfo, f'a letra devia ligar o LFO no matiz: {quem("matiz")}'
+
+
+_FIOS = """const d = MAPAV.dados(), R = MAPAV.sh.querySelector('.rola').getBoundingClientRect(), ro = MAPAV.sh.querySelector('.rola'), z = MAPAV.estado().vista.z;
+      const meio = f => { let b = [0]; for (let i = 1; i < f.pts.length; i++){ const p = f.pts[i - 1], q = f.pts[i], l = Math.hypot(p[0] - q[0], p[1] - q[1]); if (l > b[0]) b = [l, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; } return [R.left + b[1] * z - ro.scrollLeft, R.top + b[2] * z - ro.scrollTop]; };
+      const cor = f => { const e = MAPAV.sh.querySelector(`svg.w [data-f="${d.L.fios.indexOf(f)}"]`); return e && e.getAttribute('stroke'); };"""
+
+
+@v6
+def t6_cabo_escolhe(c):
+    """(27/12/2026, "quero que seja possível selecionar o cabo e quero cores diferentes nos cabos") a cor = de qual caixa a imagem sai: as que chegam no mesmo
+    mixer são diferentes, tudo que sai da mesma caixa é igual; clique no cabo escolhe (a etiqueta com + efeito e × tirar), Del tira SÓ ele, T escolhe pelo
+    teclado, Enter põe um efeito no meio só dele, Esc e o clique no fundo soltam a escolha; arrastar o cabo até o vazio tira. Um Ctrl+Z por gesto."""
+    est, rot, casas, le, cs, ponto, casa, n_un = _placa(c)
+    C, G = rot('Contornar'), rot('Grao'); src = le('Contornar')
+    r = c.js(_FIOS + """const por = {}, de = {}; for (const f of d.L.fios){ (por[f.para] = por[f.para] || []).push(cor(f)); (de[f.de] = de[f.de] || new Set()).add(cor(f)); }
+      return [Object.values(por).filter(v => new Set(v).size !== v.length).length, Object.values(de).filter(v => v.size !== 1).length, new Set(d.L.fios.map(cor)).size, Object.values(por).some(v => v.length > 1)]""")
+    assert r[3], 'a cena do teste devia ter um mixer com 2 entradas'
+    assert r[0] == 0 and r[1] == 0 and r[2] >= 3, f'cores dos cabos (repetidas no mesmo destino, diferentes na mesma origem, quantas): {r}'
+    pega = lambda: c.js(_FIOS + f"return meio(d.L.fios.find(f => f.de === {json.dumps(rot('Contornar'))} && f.para === {json.dumps(rot('Grao'))}))")
+    fs = lambda: c.js("const e = MAPAV.sh.querySelector('.fs b'); return e && e.textContent")
+    ini = le('Grao'); f0 = est()['foco']
+    c.click(*pega()); time.sleep(0.4)
+    assert fs() == f'{C} → {G}', f'clicar no cabo devia escolher ele: {fs()}'
+    assert est()['foco'] == f0, 'escolher o cabo não muda a caixa em foco'
+    tecm(c, 'Escape'); time.sleep(0.3)
+    assert fs() is None, 'Esc devia soltar a escolha'
+    c.click(*pega()); time.sleep(0.3); n0, k0 = n_un(), c.js("return lastOverlays.length"); tecm(c, 'Delete'); time.sleep(0.5)
+    assert le('Grao') != ini and n_un() == n0 + 1 and c.js("return lastOverlays.length") == k0, f'Del devia tirar só o cabo, num passo: {le("Grao")} {n_un() - n0}'
+    assert fs() is None, 'o cabo tirado não segue escolhido'
+    c.js("undo(); return 1"); time.sleep(0.6)
+    assert le('Grao') == ini, 'um Ctrl+Z devia voltar o cabo'
+    c.js(f"MAPAV.focaEm({json.dumps(rot('Grao'))}); return 1"); time.sleep(0.3); tecm(c, 't'); time.sleep(0.4)
+    assert fs() == f"{rot('Contornar')} → {rot('Grao')}", f'T devia escolher o cabo que entra na caixa: {fs()}'
+    n0 = n_un(); tecm(c, 'Enter'); time.sleep(0.4)
+    c.send('Input.insertText', text='Espelhar'); time.sleep(0.3); tecm(c, 'Enter'); time.sleep(0.8)
+    r = c.js("const o = lastOverlays.find(x => /Espelhar/.test((stackOf(chKey(x))[0] || {}).file || '')); return o && [o.file, '@' + o.id]")
+    assert r and r[0] == ini and le('Grao') == r[1] and n_un() == n0 + 1, f'Enter no cabo devia pôr o efeito no meio dele, num passo: {r} {le("Grao")} {n_un() - n0}'
+    assert le('Contornar') == src, 'o resto não muda'
+    c.js("undo(); return 1"); time.sleep(0.6)
+    fundo = c.js("""const s = MAPAV.sh, ro = s.querySelector('.rola'), R = ro.getBoundingClientRect(); for (let y = R.top + ro.clientHeight - 12; y > R.top + 40; y -= 10) for (let x = R.left + 30; x < R.left + ro.clientWidth - 40; x += 16){
+        const t = s.elementFromPoint(x, y); if (t && (t.classList.contains('mapa') || t.classList.contains('rola'))) return [x, y]; } return null""")
+    assert fundo, 'não achei fundo vazio'
+    p = pega(); c.drag([tuple(p), (p[0] + 5, p[1] + 20), tuple(fundo), tuple(fundo)]); time.sleep(0.5)
+    assert le('Grao') != ini, 'arrastar o cabo e soltar no vazio devia tirar ele'
+    c.js("undo(); return 1"); time.sleep(0.6)
+    c.click(*pega()); time.sleep(0.3); assert fs(); c.click(*fundo); time.sleep(0.4)
+    assert fs() is None and c.js("return invariants(invState())") == [], 'clicar no fundo devia soltar a escolha'
+
+
+@v6
+def t6_clique_e_arrasto(c):
+    """(27/12/2026, "o arrasta e solta parece meio bugado sobre clicar nas coisas") clique numa barra só ESCOLHE o controle (o valor não pula); de novo = põe o
+    valor ali; arrastar de lado muda; pra baixo move a caixa. A caixa anda por qualquer parte dela, também com a bancada aberta, e depois o Del é dela
+    (não do ativador que estava escolhido)."""
+    est, rot, casas, le, cs, ponto, casa, n_un = _placa(c)
+    c.js("newCtl({ kind: 'lfo' }, [40, 2000]); linkMv(__mk.Contornar, 0, knobsOf(stackOf(__mk.Contornar)[0].file)[0], ctlStore()[0].id); MAPAV.refaz(true); return 1"); time.sleep(0.6)
+    P = rot('Paleta'); val = lambda: c.js("return JSON.stringify([stackOf(__mk.Paleta)[0].fx, stackOf(__mk.Paleta)[0].opacity])")
+    onde = lambda: casas()[c.js("return __mkId.Paleta")]
+    c.js(f"MAPAV.focaEm({json.dumps(rot('Grao'))}); return 1"); time.sleep(0.3)
+    ci = c.js(f"return MAPAV.dados().G.nos[{json.dumps(P)}].cs.findIndex(k => !k.os && k.q === 'mao' && k.v !== 50)")
+    b = mx(c, f'.mapa [data-k="{P}|{ci}"] .bar'); v0, n0 = val(), n_un()
+    c.click(*b); time.sleep(0.4)
+    assert val() == v0 and n_un() == n0, f'o clique numa barra não pode mudar o valor: {v0} → {val()}'
+    assert (est()['foco']['id'], est()['foco']['ci']) == (P, ci), f'o clique devia escolher o controle: {est()["foco"]}'
+    b = mx(c, f'.mapa [data-k="{P}|{ci}"] .bar'); c.click(*b); time.sleep(0.4)
+    assert val() != v0 and n_un() == n0 + 1, 'no controle já escolhido, o clique põe o valor ali'
+    v1, o1 = val(), onde(); b = mx(c, f'.mapa [data-k="{P}|{ci}"] .bar'); c.drag([b, (b[0] + 12, b[1]), (b[0] + 24, b[1] + 2)]); time.sleep(0.4)
+    assert val() != v1 and onde() == o1, 'arrastar de lado devia mudar o valor, sem mover a caixa'
+    def anda(sel, painel):   # pega a caixa por sel e leva uma linha pra baixo
+        for _ in range(3): tecm(c, 'Escape')
+        if painel:
+            tecm(c, 'q'); time.sleep(0.2)
+        if painel == 'qml':
+            tecm(c, 'z'); time.sleep(0.3)
+        assert est()['painel'] == painel, est()['painel']
+        o, v, n = onde(), val(), n_un(); x, y = mx(c, sel); d = c.js("const L = MAPAV.dados().L; return [L.Y.length, L.Y[1] - L.Y[0], MAPAV.estado().vista.z]")
+        s = -1 if o[1] else 1; dy = s * d[1] * d[2] * .9
+        c.drag([(x, y), (x + 2, y + 12 * s), (x + 4, y + dy), (x + 4, y + dy)]); time.sleep(0.6)
+        assert onde() != o and val() == v and n_un() == n + 1, f'pegar por {sel} (painel {painel}) devia mover a caixa, num passo e sem mexer no valor: {o} → {onde()}, {n_un() - n}'
+        assert est()['foco']['id'] == rot('Paleta') and est()['painel'] is None, f'quem andou fica escolhido: {est()["foco"]} {est()["painel"]}'
+        c.js("undo(); return 1"); time.sleep(0.6)
+    for sel in ('h3 span', '.r .n', '.r .bar'):
+        anda(f'.bx[data-id="{rot("Paleta")}"] {sel}', None)
+    for painel in ('qm', 'qml'):
+        anda(f'.bx[data-id="{rot("Paleta")}"] h3 span', painel)
+    tecm(c, 'q'); time.sleep(0.3); c.click(*mx(c, f'.bx[data-id="{rot("Paleta")}"] .r .n')); time.sleep(0.3)
+    n0, a0 = c.js("return lastOverlays.length"), c.js("return ctlStore().length"); tecm(c, 'Delete'); time.sleep(0.5)
+    assert c.js("return [lastOverlays.length, ctlStore().length]") == [n0 - 1, a0], 'escolher uma caixa e apertar Del apaga a CAIXA, não o ativador que estava escolhido'
+
+
+@v6
+def t6_grupo_novo(c):
+    """(27/12/2026, "quero que seja fácil adicionar grupos, como de mix") + MIX = um grupo novo com um mixer, depois da caixa em foco (quem lia ela lê o mixer) e já
+    pergunta o que entra; + EFEITOS = a lista e o grupo com o efeito; o + de uma casa vazia = naquela casa; o + do título = mais uma caixa no grupo.
+    Um Ctrl+Z por grupo; as molduras que já existiam ficam."""
+    est, rot, casas, le, cs, ponto, casa, n_un = _placa(c)
+    gs = lambda: {g['t']: g['cs'] for g in est()['grupos']}; escolhe = _mapa_aj(c)[6]
+    C = c.js("window.__tinha = new Set(lastOverlays.map(o => o.id)); return '@' + __mkId.Contornar")
+    c.js(f"MAPAV.focaEm({json.dumps(rot('Contornar'))}); return 1"); time.sleep(0.3)   # o Contornar e quem lê ele (o Grão) num grupo: o novo entra NO MEIO
+    tecm(c, 'ArrowRight', mods=8); time.sleep(0.2); tecm(c, 'g', mods=2); time.sleep(0.4); tecm(c, 'Enter'); time.sleep(0.5); tecm(c, 'Escape'); g0 = gs()
+    assert g0.get('GRUPO 1', [0, 0, 0])[2] >= 2, f'o grupo do teste: {g0}'
+    mix = 'const o = lastOverlays.find(x => x.kind === "mix" && !__tinha.has(x.id)) || {}; '
+    c.js(f"MAPAV.focaEm({json.dumps(rot('Contornar'))}); return 1"); time.sleep(0.3)
+    n0 = n_un(); c.click(*mx(c, '[data-a="novoMix"]')); time.sleep(0.8)
+    m = c.js(mix + "return [o.kind, '@' + o.id, (o.layers || []).map(l => l.from)]"); g1 = gs(); novo = [t for t in g1 if t not in g0 and t.startswith('MIX')]
+    assert m[0] == 'mix' and m[2] == [C] and le('Grao') == m[1], f'+ MIX devia ligar o mixer depois da caixa em foco: {m} {le("Grao")}'
+    assert len(novo) == 1 and set(g0) <= set(g1) and n_un() == n0 + 1, f'um grupo novo, num passo, e os de antes ficam: {g0} → {g1}, {n_un() - n0}'
+    assert (est()['pal'] or {}).get('modo') == 'opcao', 'e já pergunta o que entra'
+    E = est()['casas']; q = lambda r: E[r]
+    assert q(rot('Contornar'))[0] < g1[novo[0]][0] < q(rot('Grao'))[0], f'o mixer devia ficar entre quem ele lê e quem lê ele: {E} {g1}'
+    tecm(c, 'Escape'); c.js("undo(); return 1"); time.sleep(0.6)
+    assert gs().keys() == g0.keys() and le('Grao') == C, f'um Ctrl+Z desfaz o grupo inteiro: {gs()}'
+    # + EFEITOS, pelo teclado (A)
+    c.js(f"MAPAV.focaEm({json.dumps(rot('Contornar'))}); return 1"); time.sleep(0.3)
+    n0 = n_un(); tecm(c, 'a'); time.sleep(0.4); escolhe('grupo EFEITOS'); escolhe('Espelhar'); g2 = gs(); novo = [t for t in g2 if t == 'EFEITOS']   # (o grupo do Contornar com o Grão se dividiu: o novo fica no meio)
+    r = c.js("const o = lastOverlays.find(x => /Espelhar/.test((stackOf(chKey(x))[0] || {}).file || '')); return o && [o.file, '@' + o.id]")
+    assert r and r[0] == C and le('Grao') == r[1] and len(novo) == 1 and 'GRUPO 2' in g2 and n_un() == n0 + 1, f'+ EFEITOS: {r} {g2} {n_un() - n0}'
+    # o + do grupo: mais um dentro dele
+    i = [g['t'] for g in est()['grupos']].index(novo[0]); w0 = g2[novo[0]][2]
+    c.click(*mx(c, f'[data-gm="{i}"]')); time.sleep(0.4); assert est()['pal']['modo'] == 'ligar'; c.send('Input.insertText', text='Vinheta'); time.sleep(0.3); tecm(c, 'Enter'); time.sleep(0.8)
+    assert gs()[novo[0]][2] == w0 + 1, f'o + do título devia pôr a caixa dentro do grupo: {gs()}'
+    # o + de uma casa vazia
+    tecm(c, 'Escape'); vz = c.js("""const ks = Object.values(MAPAV.estado().casas).map(String), gr = MAPAV.estado().grupos.map(g => g.cs); const e = [...MAPAV.sh.querySelectorAll('.vz')].find(e => { const [a, b] = e.dataset.vz.split('|').map(Number);
+        const R = MAPAV.sh.querySelector('.rola').getBoundingClientRect(), q = e.getBoundingClientRect(); return q.width > 30 && q.left > R.left && q.right < R.right && q.top > R.top + 24 && q.bottom < R.bottom && !gr.some(g => a >= g[0] && a < g[0] + g[2] && b >= g[1] && b < g[1] + g[3]); });
+      return e && e.dataset.vz""")
+    assert vz, 'devia haver uma casa vazia à vista'
+    n0 = n_un(); c.click(*mx(c, f'[data-vz="{vz}"]')); time.sleep(0.4); escolhe('MIX')
+    m = c.js(mix + "return [o.kind, (o.layers || []).length, o.cs]")
+    assert m == ['mix', 0, [int(v) for v in vz.split('|')]] and n_un() == n0 + 1, f'o mixer devia nascer naquela casa ({vz}), sem entrada, num passo: {m} {n_un() - n0}'
+    tecm(c, 'Escape'); assert c.js("return invariants(invState())") == [], 'invariantes'
+
+
+@v6
+def t6_faixa_bancada(c):
+    """(27/12/2026, "A é muito boa… C dentro é boa, não se esqueça das configs de ADSR") a FAIXA com a onda viva e a BANCADA dentro dela: clique no chip =
+    foco, de novo = NA MÃO (arrastar num controle liga, de onde até onde; continua na mão; Esc larga); ▴ ou Z abre a bancada SEM véu, o mapa encolhe e
+    segue clicável, ← → troca de ativador; os pontos da curva = os números do ADSR (sobe, assenta, nível, segura, cai), num passo; o envelope de evento
+    tem o ADSR inteiro e volta do servidor; sem mexer = a conta de antes; × solta; ▶ dispara o envelope, o evento e o botão."""
+    import dash_data as D
+    est, rot, casas, le, cs, ponto, casa, n_un = _placa(c)
+    c.send('Emulation.setDeviceMetricsOverride', width=1366, height=768, deviceScaleFactor=1, mobile=False); time.sleep(0.4)
+    c.js("""newCtl({kind: 'ev', src: 'kick'}, [40, 2000]); newCtl({kind: 'btn'}, [40, 2000]); const L = ctlStore().slice(-2); window.__env = L[0].id; window.__bt = L[1].id;
+      window.__post = []; if (!window.__f0) window.__f0 = window.fetch; window.fetch = (u, o) => { if (o && o.body && /grid|btn/.test(u)) __post.push(u + ' ' + o.body); return __f0(u, o); }; MAPAV.refaz(true); undoStack.length = 0; return 1""")
+    time.sleep(1.0)
+    E, B = c.js("return [__env, __bt]")
+    ix = lambda ch: c.js(f"return MAPAV.estado().blocos.indexOf({json.dumps(ch)})")
+    sin = lambda: c.js("return ctlStore().find(x => x.id === __env).mod.sinal")
+    chip = lambda ch, s_='.tg': mx(c, f'#fx [data-mv="{ix(ch)}"] {s_}')
+    try:
+        F = c.js("const f = MAPAV.sh.getElementById('fx'); return [f.offsetHeight, !!MAPAV.sh.querySelector('.nq.par'), f.querySelectorAll('.nq canvas').length]")
+        assert F[0] == 48 and F[1], f'a faixa tem 48 px e o ativador parado é só o contorno: {F}'
+        # clique = foco; de novo = na mão; arrastar no controle = liga, com a faixa
+        c.click(*chip('c:' + E)); time.sleep(0.3)
+        assert est()['painel'] == 'qm' and est()['bloco']['id'] == E and not est()['mao'], f'o 1º clique é o foco: {est()}'
+        c.click(*chip('c:' + E)); time.sleep(0.3)
+        assert (est()['mao'] or {}).get('l') == 'at', 'o 2º clique põe o ativador na mão'
+        r = rot('Paleta'); ci = c.js(f"return MAPAV.dados().G.nos[{json.dumps(r)}].cs.findIndex(k => k._o.id.endsWith(':matiz'))")
+        lin = f'.mapa [data-k="{r}|{ci}"] .bar'
+        bar = lambda: (mx(c, lin), c.js(f"const b = MAPAV.sh.querySelector({json.dumps(lin)}).getBoundingClientRect(); return [b.x, b.y + b.height / 2, b.width]"))[1]
+        md = lambda: c.js("return (stackOf(__mk.Paleta)[0].mod || {}).matiz || {}")
+        b, n0 = bar(), n_un()
+        c.drag([(b[0] + b[2] * .2, b[1]), (b[0] + b[2] * .8, b[1])], cancel=True); time.sleep(0.4)
+        assert not md() and n_un() == n0 and not est()['mao'], f'Esc no meio não liga nada e larga: {md()}'
+        c.click(*chip('c:' + E)); time.sleep(0.3)
+        b = bar(); c.drag([(b[0] + b[2] * .2, b[1]), (b[0] + b[2] * .5, b[1]), (b[0] + b[2] * .8, b[1])]); time.sleep(0.5)
+        m = md()
+        assert m.get('id') == E and abs(m['lo'] - .2) < .03 and abs(m['hi'] - .8) < .03 and n_un() == n0 + 1, f'arrastar no controle devia ligar de 20 a 80, num passo: {m} {n_un() - n0}'
+        assert est()['mao'], 'continua na mão pro próximo controle'
+        tecm(c, 'Escape'); time.sleep(0.3)
+        assert not est()['mao'] and est()['painel'] == 'qm', 'Esc larga e fica na faixa'
+        # a bancada: sem véu, o mapa encolhe e segue clicável
+        h0 = c.js("return MAPAV.sh.querySelector('.rola').clientHeight")
+        c.click(*chip('c:' + E, '[data-bq]')); time.sleep(0.4)
+        q = c.js("const s = MAPAV.sh, p = s.querySelector('.painel.ql').getBoundingClientRect(), r = s.querySelector('.rola').getBoundingClientRect(), f = s.getElementById('fx').getBoundingClientRect(); return [s.querySelector('.rola').clientHeight, !!s.querySelector('.veu'), p.top - r.bottom, f.top - p.bottom, p.height]")
+        assert est()['painel'] == 'qml' and q[0] < h0 and not q[1] and abs(q[2]) < 1.5 and 0 <= q[3] <= 5 and q[4] < 180, f'a bancada fica entre o mapa e a faixa, sem véu: {q} (era {h0})'
+        ql = [x.split(':', 1)[1] for x in est()['ql']['linhas']]
+        assert ql[:5] == ['sobe', 'assenta', 'nível', 'segura', 'cai'] and {'faz', 'quando', 'sem som', 'quantidade'} <= set(ql), f'o ADSR inteiro e o resto das linhas: {ql}'
+        ruim = c.js("""const p = MAPAV.sh.querySelector('.painel.ql'), ru = []; for (const r of p.querySelectorAll('.r')) for (const e of r.children){ const a = e.getBoundingClientRect(), b = r.getBoundingClientRect(); if (a.width && (a.right > b.right + 1 || a.left < b.left - 1)) ru.push(e.textContent); } return ru""")
+        assert not ruim, f'fora da linha na bancada: {ruim}'
+        # os pontos: sem mexer = a conta de antes; arrastar = os números, num passo; Esc devolve
+        assert not {'k', 's', 'h'} & set(sin()['env']), f'o envelope novo não ganha campo sozinho: {sin()}'
+        pt = lambda i: c.js(f"const b = MAPAV.sh.querySelector('[data-pq=\"{i}\"]').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]")
+        n0 = n_un(); p = pt(1); c.drag([p, (p[0] + 30, p[1] + 20), (p[0] + 60, p[1] + 40)]); time.sleep(1.0)
+        e = sin()['env']
+        assert e.get('k', 0) > 0 and .3 < e.get('s', 1) < .8 and n_un() == n0 + 1, f'o 2º ponto = assenta e nível, num passo: {e} {n_un() - n0}'
+        assert md()['env'] == e, f'a ligação segue a mesma forma: {md()}'
+        g0 = e; p = pt(3); c.drag([p, (p[0] + 40, p[1]), (p[0] + 60, p[1])], cancel=True); time.sleep(0.5)
+        assert sin()['env'] == g0, f'Esc no ponto devolve: {sin()["env"]}'
+        p = pt(0); c.drag([p, (p[0] + 30, p[1]), (p[0] + 50, p[1])]); time.sleep(0.8)
+        assert sin()['env']['a'] > 0, f'o 1º ponto = sobe: {sin()["env"]}'
+        txt = c.js("return [...MAPAV.sh.querySelectorAll('.fq .r')].map(r => [r.querySelector('.n').textContent, r.querySelector('.v').textContent])")
+        assert [t[0] for t in txt] == ['sobe', 'assenta', 'nível', 'segura', 'cai'] and txt[2][1] == f"{round(sin()['env']['s'] * 100)}%", f'os números embaixo da curva: {txt}'
+        en = sin()['env']; X = [i / 8 for i in range(-1, 60)]
+        py = [round(D.env(en['a'], en['d'], x, en.get('h', 0), en.get('k', 0), en.get('s')), 6) for x in X]
+        js = c.js(f"const e = {json.dumps(en)}; return {json.dumps(X)}.map(x => Math.round(envJs(e.a, e.d, x, e.h, e.k, e.s) * 1e6) / 1e6)")
+        assert max(abs(a - b_) for a, b_ in zip(py, js)) < 2e-6, f'envJs != dash_data.env: {py} {js}'
+        # ▶: o envelope por /btn (só ele), o evento por /grid, o botão enquanto segura
+        c.js("__post.length = 0; return 1"); c.click(*mx(c, '.ql [data-go]')); time.sleep(0.2)
+        assert any('/btn' in x and E in x and '"on":1' in x for x in c.js("return __post")), f'o ▶ do envelope: {c.js("return __post")}'
+        y = c.js("return new Promise(r => { btnPress(__env, false); const t = [], f = () => { const v = MAPAV.sh.querySelector('.nq.pk canvas').getContext('2d').getImageData(0, 0, 60, 8).data; t.push([...v].some(x => x)); t.length < 40 ? setTimeout(f, 60) : r(t.some(x => x)); }; f(); })")
+        assert y, 'a onda do chip devia mostrar o disparo'
+        # ← → a bancada segue; clicar numa caixa volta pro mapa
+        for _ in range(12):
+            if est()['bloco']['id'] == B:
+                break
+            tecm(c, 'ArrowRight'); time.sleep(0.15)
+        assert est()['painel'] == 'qml' and est()['bloco']['id'] == B and c.js("return MAPAV.sh.querySelectorAll('[data-pq]').length") == 3, f'→ troca o ativador na bancada: {est()["bloco"]}'
+        a0 = c.js("return btnOf(__bt).r"); p = pt(2); c.drag([p, (p[0] - 20, p[1]), (p[0] - 40, p[1])]); time.sleep(0.6)
+        assert c.js("return btnOf(__bt).r") > a0 + .2, f'no botão, puxar o começo da queda pra esquerda = cai mais devagar: {a0} → {c.js("return btnOf(__bt).r")}'
+        c.click(*chip('c:' + E)); time.sleep(0.3)
+        assert est()['painel'] == 'qml' and est()['bloco']['id'] == E, 'clicar noutro chip troca a bancada'
+        n0 = n_un(); c.click(*mx(c, '.ql [data-qa=tira]')); time.sleep(0.5)
+        assert not md() and n_un() == n0 + 1, f'× solta o alvo: {md()}'
+        c.click(*mx(c, f'.bx[data-id="{r}"] .th')); time.sleep(0.3)
+        assert est()['painel'] is None and est()['foco']['id'] == r, f'clicar numa caixa volta pro mapa: {est()["painel"]}'
+        assert c.js("return invariants(invState())") == [], 'invariantes quebradas'
+    finally:
+        c.js("if (window.__f0) window.fetch = __f0; btnPress(__env, false); btnPress(__bt, false); return 1")
+        c.send('Emulation.clearDeviceMetricsOverride')
 
 
 # ---------------------------------------------------------------- (revisão do mapa, fase 1, 25/12/2026) os achados A1 a A7: design/revisao-mapa/ACHADOS.md
@@ -2213,7 +2598,7 @@ def t6_mapa_teclas_seguras(c):
     assert c.js("return MAPAV.estado().aj"), '? devia abrir a lista de teclas'
     g0, f0 = graph(c), c.js("return JSON.stringify(MAPAV.estado().foco)")
     agiu = []
-    for nome, a in (('Shift+Del', ('Delete', 'Delete', 46, 8)), ('0', ('0', 'Digit0', 48)), ('→', ('ArrowRight',)), ('Ctrl+D', ('d', None, 0, 2)), ('Z', ('z',)), ('Enter', ('Enter',))):
+    for nome, a in (('Del', ('Delete',)), ('0', ('0', 'Digit0', 48)), ('→', ('ArrowRight',)), ('Ctrl+D', ('d', None, 0, 2)), ('Z', ('z',)), ('Enter', ('Enter',))):
         tecm(c, *a); time.sleep(0.3)
         e = c.js("return MAPAV.estado()")
         if graph(c) != g0 or json.dumps(e['foco'], separators=(',', ':'), ensure_ascii=False) != f0 or e['painel'] or e['pal']:
@@ -2349,8 +2734,7 @@ def t6_mapa_liga_no_titulo(c):
     assert not off() and c.js("return MAPAV.estado().painel") is None, f'2 cliques = desliga e liga, sem abrir a lente: {off()} {c.js("return MAPAV.estado().painel")}'
     p = LG(rot())
     c.drag([p, (p[0] + 60, p[1] + 200)]); time.sleep(0.6)
-    assert not off() and c.js(f"return !!(stackOf(chKey(lastOverlays.find(x => x.id === {json.dumps(rid)})))[0] || {{}}).mp"), 'arrastar por ali move a caixa e não desliga'
-    c.js("undo(); return 1"); time.sleep(0.5)
+    assert not off(), 'arrastar por ali não desliga'
     # a fonte
     src = c.js(f"return {RK(SRCK)}")
     sid = c.js(f"return MAPAV.dados().T.un[{json.dumps(src)}].row.id")
@@ -2896,20 +3280,20 @@ def t6_lista_arrasta_pro_card(c):
 # ---------------------------------------------------------------- o JOGO e' o principal: os gestos do v5 que faltavam no t6
 @v6
 def t6_teclado(c):
-    """/v6: Delete apaga o escolhido e Ctrl+Z volta; Ctrl+D copia o escolhido (sem fios). (rodada 5) no mapa: Del solta o MOVIMENTO do
-    controle (nunca apaga a etapa), Shift+Del apaga a etapa em foco, Ctrl+Z volta, Ctrl+D duplica a etapa em foco (a cópia fica em foco).
+    """/v6: Delete apaga o escolhido e Ctrl+Z volta; Ctrl+D copia o escolhido (sem fios). (rodada 5) no mapa (27/12/2026): Shift+Del solta o MOVIMENTO do
+    controle (nunca apaga a etapa), Del apaga a etapa em foco, Ctrl+Z volta, Ctrl+D duplica a etapa em foco (a cópia fica em foco).
     O Ctrl+A / seleção de vários era do canvas (o mapa age na etapa em foco)."""
     n0 = c.js("return lastOverlays.length")
     k = c.js(f"return {KX('Matiz')}")
     c.click(*caixa(c, c.js(f"return {RX('Matiz')}")))
     time.sleep(0.5)
     assert c.js("return MAPAV.estado().foco.key") == k, 'clique nao escolheu'
-    tecm(c, 'Delete')
-    time.sleep(0.4)
-    assert c.js("return lastOverlays.length") == n0, 'Delete sozinho apagou a etapa (devia só soltar o movimento)'
     tecm(c, 'Delete', mods=8)
+    time.sleep(0.4)
+    assert c.js("return lastOverlays.length") == n0, 'Shift+Delete apagou a etapa (devia só soltar o movimento)'
+    tecm(c, 'Delete')
     time.sleep(0.5)
-    assert c.js("return lastOverlays.length") == n0 - 1, 'Shift+Delete nao apagou a etapa'
+    assert c.js("return lastOverlays.length") == n0 - 1, 'Delete nao apagou a etapa'
     tecm(c, 'z', mods=2)
     time.sleep(0.6)
     assert c.js("return lastOverlays.length") == n0, 'Ctrl+Z nao trouxe de volta'
@@ -3319,7 +3703,7 @@ def t6_envelope_e2(c):
     time.sleep(0.5)
     e = c.js("return MAPAV.estado()")
     assert e['painel'] == 'qm' and len([b for b in e['blocos'] if b.startswith('c:')]) == 2, f'os 2 envelopes deviam estar no Q: {e}'
-    tx = c.js("return [...MAPAV.sh.querySelectorAll('.nq')].map(e => e.textContent).join(' | ')")
+    tx = c.js("return [...MAPAV.sh.querySelectorAll('.nq')].map(e => e.title).join(' | ')")
     assert 'envelope · kick' in tx and 'envelope · seção drop' in tx, f'o bloco devia dizer o gatilho (o evento sem modulo vira o nome): {tx}'
     cid = c.js(f"const k = {KX('Contornar')}; return Object.values(stackOf(k)[0].mod || {{}})[0].id")
     e = _f2_q(c, 'c:' + cid)
@@ -4122,7 +4506,7 @@ def t6_oscilador_opacidade(c):
     _f3_liga(c, 'ja na cena')
     r2 = c.js(f"const o = rowOf({json.dumps(so[2])}); return ((o.layers[0].mod || {{}}).opacity || {{}}).id")
     assert r2 == cid, f'a entrada da saida nao recebeu o oscilador: {r2}'
-    tecm(c, 'Delete')
+    tecm(c, 'Delete', mods=8)
     time.sleep(0.6)
     assert not c.js(f"return !!(rowOf({json.dumps(so[2])}).layers[0].mod || {{}}).opacity"), 'Del na entrada nao tirou o oscilador'
     assert c.js(f"return ((stackOf({json.dumps(k)})[0].mod || {{}}).opacity || {{}}).id") == cid, 'tirar da entrada nao pode tirar do fader do atomo'
@@ -4794,8 +5178,8 @@ def t6_um_modulo_por_vez(c):
     def apaga_varios():
         roda('Ruído')
         c.js("msel = new Set(_novos().map(chKey)); removeMsel(); MAPAV.refaz(true); return 1")
-    def apaga_mapa():   # o novo ficou em foco: Shift+Del
-        tecm(c, 'Delete', 'Delete', 46, mods=8)
+    def apaga_mapa():   # o novo ficou em foco: Del
+        tecm(c, 'Delete')
     for como, apaga in (('Shift+Del no mapa', apaga_mapa), ('o menu', apaga_menu), ('varios de uma vez', apaga_varios)):
         roda('Espelhar')
         assert ultimos() == ['Espelhar'], f'{como}: o primeiro modulo: {ultimos()}'
@@ -5349,7 +5733,7 @@ def t6_botao_adsr(c):
     time.sleep(0.5)
     assert c.js(f"return MAPAV.abreBloco('c:' + {I})"), 'o botão devia ser um bloco no Q'
     time.sleep(0.4)
-    assert _f3_qnum(c) == ['quanto', 'sobe', 'assenta', 'nível', 'cai'], f'5 knobs no botão: {_f3_qnum(c)}'
+    assert _f3_qnum(c) == ['sobe', 'assenta', 'nível', 'cai', 'quanto'], f'5 knobs no botão: {_f3_qnum(c)}'
     rec = lambda: c.js(f"window.__rec = []; clearInterval(window.__ri); const m = () => stackOf({K})[0].mod[{KN}]; "
                        f"window.__ri = setInterval(() => __rec.push([performance.now() / 1000, btnHeld({I}).on, modLevel(m(), lastAudio)]), 16); return 1")
     def curva():

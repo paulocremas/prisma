@@ -1,0 +1,138 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>PRISMA: caminho, grupos e faixa</title>
+<meta name="claude:search" content="Desenhos para o painel do PRISMA, sintetizador de imagem para VJ: o caminho de uma caixa em foco, molduras de grupo que se movem sem perder ligações, e uma faixa horizontal com os ativadores. Fundo escuro, caixas reais do painel, medidas em vermelho. No primeiro mapa, clicar numa caixa mostra o caminho dela.">
+<style>
+*{box-sizing:border-box;min-width:0}:root{color-scheme:dark}body{margin:0;background:#0b0d10;color:#e6e9ed;font:15px/1.5 "DejaVu Sans Mono",ui-monospace,Menlo,Consolas,monospace}
+main{max-width:1240px;margin:0 auto;padding:24px}h1{font-size:30px;line-height:1.15;margin:8px 0 6px}h2{font-size:22px;margin:64px 0 6px;border-top:2px solid #555;padding-top:12px}h3{font-size:16px;margin:28px 0 8px}p{margin:0 0 12px;max-width:82ch}
+.dim{color:#98a0a9}.sc{overflow-x:auto}.sc svg{display:block;width:100%;min-width:900px;height:auto}[data-foca]{cursor:pointer}[data-foca]:focus-visible{outline:2px solid #fff}
+.tr,.no{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:24px}.no{margin-top:12px}.no p{margin:0}.tr>a{color:inherit;text-decoration:none;border:1px solid #303741;background:#12151a;padding:12px}.tr>a:hover,.tr>a:focus-visible{border-color:#fff;outline:0}.tr svg{display:block;width:100%;height:auto}
+.big{font-size:20px;font-weight:bold;line-height:1.25;margin:10px 0 2px}#dito{font-size:18px;min-height:27px}
+table{border-collapse:collapse;width:100%;max-width:900px;min-width:620px;table-layout:fixed;margin:20px 0 0}th,td{text-align:left;padding:7px 12px 7px 0;border-bottom:1px solid #303741}td b{font-size:18px}tbody th{font-weight:normal;color:#98a0a9;width:44%}td .dim{margin-left:8px}
+@media(max-width:860px){.tr,.no{grid-template-columns:minmax(0,1fr)}}
+</style></head><body><main>
+<h1>Caminho em foco, grupos e faixa de ativadores</h1>
+<p>A mesma cena, já com o que você escolheu: cabo misto, slot seta e o mapa de hoje. Medidas em px; <span style="color:#ff6b6b">vermelho = medida</span>. Nada foi mudado no PRISMA.</p>
+<div class="tr" id="mini"></div>
+<h2 id="caminho">1 · O caminho da caixa em foco</h2>
+<p id="dito" aria-live="polite"></p>
+<div class="sc" id="m1"></div>
+<div class="no"><p>Clique em qualquer caixa para ver o caminho dela.</p><p>Acende tudo que chega nela, desde a fonte, e tudo que sai dela, até a saída.</p><p>O resto apaga, mas a prévia continua visível.</p></div>
+<h2 id="grupos">2 · Grupos: molduras que se movem</h2>
+<div class="sc" id="passos"></div>
+<h3>Antes: cada nível de hoje vira uma moldura</h3><div class="sc" id="g0"></div>
+<h3 id="gt"></h3><div class="sc" id="g1"></div>
+<div class="sc"><table id="gn"></table></div>
+<div class="no"><p>Dá para ter vários: EFEITOS 1, EFEITOS 2, MIX 1… O nome é seu.</p><p>A moldura guarda quem é dela. Passar por cima de outra caixa não a leva junto.</p><p>A moldura não encolhe e não muda a imagem: é só arrumação.</p></div>
+<h2 id="faixa">3 · A faixa dos ativadores</h2>
+<p>Imagem anda na horizontal, controle sobe na vertical. A faixa fica sempre à vista, no pé do mapa.</p>
+<h3>Sem foco: nenhum cabo amarelo, só o nome no controle</h3><div class="sc" id="f0"></div>
+<h3>Foco no ENV1: o que ele mexe</h3><div class="sc" id="f1"></div>
+<h3>Foco no Matiz: o caminho da imagem e quem mexe nele</h3><div class="sc" id="f2"></div>
+<div class="no" id="fn"></div>
+</main><script src="cabos-cena.js"></script><script>
+{
+const $ = s => document.querySelector(s), COTA = '#ff6b6b', FIO = '#e6e9ed', BG = '#0b0d10', SEL = '#ff9d52', ALT = '#e8c14a', EV = '#46c98a', R = Math.round, num = v => v.toLocaleString('pt-BR');
+const SL = 14, W = CENA.W, ordem = Object.keys(CENA.cx), nome = id => id[0] == 'S' ? 'saída ' + id[1] : id;
+/* as caixas, com o deslocamento de cada uma (mover = so' isto; as ligacoes sao sempre CENA.fios) */
+const caixas = (desl = {}) => Object.fromEntries(ordem.map(id => { const [dx, dy] = desl[id] || [0, 0]; return [id, {...CENA.cx[id], x: CENA.cx[id].x + dx, y: CENA.cx[id].y + dy, movida: !!(dx || dy)}]; }));
+const meio = b => b.y + b.th.y + b.th.h / 2, sai = b => [b.x + b.w, meio(b)], entra = (b, en) => [b.x, en == null ? meio(b) : b.y + b.ens[en]];
+
+/* cabo MISTO: coluna vizinha = reto ou uma dobra no vao; pulou coluna = curva por cima (o caimento do canvas antigo) */
+function cabo(CX, f){ const o = CX[f.A], q = CX[f.B], a = sai(o), b = entra(q, f.en);
+  if (q.col - o.col == 1){ let p; if (Math.abs(a[1] - b[1]) < 1) p = [a, b]; else { const x = o.movida || q.movida ? a[0] + 26 : f.pts[1][0]; p = [a, [x, a[1]], [x, b[1]], b]; } return {f, pts: p, d: 'M' + p.map(v => v.join(' ')).join('L')}; }
+  const A = [a[0] + 7, a[1]], B = [b[0] - 7, b[1]], c = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2 + .45 * (150 + Math.hypot(B[0] - A[0], B[1] - A[1])) * .8], pts = [];
+  for (let i = 0; i <= 400; i++){ const t = i / 400, u = 1 - t; pts.push([0, 1].map(k => u * u * A[k] + 2 * u * t * c[k] + t * t * B[k])); }
+  return {f, pts, d: `M${A}Q${c} ${B}`}; }
+const seg = p => p.slice(1).map((q, i) => [p[i], q]);
+function conta(CX, cabos){ let cruz = 0, px = 0, sobre = 0;
+  cabos.forEach((c, i) => { for (const [a, b] of seg(c.pts)){ const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(l)); px += l;
+      for (let k = 0; k < n; k++){ const x = a[0] + (b[0] - a[0]) * (k + .5) / n, y = a[1] + (b[1] - a[1]) * (k + .5) / n; if (Object.values(CX).some(o => x > o.x + 2 && x < o.x + o.w - 2 && y > o.y + 2 && y < o.y + o.h - 2)) sobre += l / n; } }
+    for (const g of cabos.slice(i + 1)) if (g.f.A != c.f.A) for (const [a, b] of seg(c.pts)) for (const [p, q] of seg(g.pts)){ const u = [b[0] - a[0], b[1] - a[1]], v = [q[0] - p[0], q[1] - p[1]], det = u[0] * v[1] - u[1] * v[0]; if (Math.abs(det) < 1e-9) continue;
+      const w = [p[0] - a[0], p[1] - a[1]], s = (w[0] * v[1] - w[1] * v[0]) / det, t = (w[0] * u[1] - w[1] * u[0]) / det; if (s > 0 && s <= 1 && t > 0 && t <= 1) cruz++; } });
+  return {cruz, px: R(px), sobre: R(sobre), liga: cabos.map(c => c.f.A + '>' + c.f.B + (c.f.en ?? '')).join()}; }
+
+/* o caminho de uma caixa: tudo que chega nela + tudo que sai dela */
+function caminho(id){ const fs = new Set(), cx = new Set([id]);
+  const anda = (de, pa) => { const fila = [id], v = new Set(fila); while (fila.length){ const k = fila.pop(); for (const f of CENA.fios) if (f[de] == k){ fs.add(f); cx.add(f[pa]); if (!v.has(f[pa])){ v.add(f[pa]); fila.push(f[pa]); } } } };
+  anda('B', 'A'); anda('A', 'B'); return {fs, cx}; }
+
+const slot = (x, y, lado, cheio) => `<path d="${lado > 0 ? `M${x + 1} ${y - 7}h6l6 7l-6 7h-6z` : `M${x - 13} ${y - 7}h12v14h-12l6 -7z`}" fill="${cheio ? FIO : BG}" stroke="${FIO}" stroke-width="2"/>`;
+const txt = (x, y, t, o = {}) => `<text x="${x}" y="${y}" font-size="${o.s || 13}" fill="${o.c || FIO}" ${o.b ? 'font-weight="bold"' : ''} text-anchor="${o.a || 'start'}" ${o.h ? `stroke="${BG}" stroke-width="4" paint-order="stroke"` : ''}>${t}</text>`;
+const cotaV = (y1, y2, x, t, dir = 1) => `<path d="M${x - 6} ${y1}h12M${x - 6} ${y2}h12M${x} ${y1}V${y2}" stroke="${COTA}" fill="none" stroke-width="1.5"/>${txt(x + dir * 10, (y1 + y2) / 2 + 5, (t || '') + num(R((y2 - y1) * 10) / 10), {c: COTA, s: 15, a: dir > 0 ? 'start' : 'end', h: 1})}`;
+let uid = 0;
+
+/* o mapa. o = {desl, foco, ativ (ativador em foco), grupos: [{t, ids}], faixa, H, clica} */
+const DONO = {ENV1: ['A2', 0], ENV2: ['A3', 0]};
+function mapa(o = {}){
+  const CX = caixas(o.desl), cabos = CENA.fios.map(f => cabo(CX, f)), H = o.H || 632, u = 'c' + uid++;
+  const cam = o.foco ? caminho(o.foco) : null, alvo = o.ativ ? DONO[o.ativ][0] : null, acesa = id => cam ? cam.cx.has(id) : alvo ? id == alvo : true, ac = f => cam ? cam.fs.has(f) : !alvo;
+  let s = `<rect width="${W}" height="${H}" fill="${BG}"/>`; const HM = o.faixa ? H - FX : H;
+  const em = new Set((o.grupos || []).flatMap(g => g.ids));
+  for (const g of o.grupos || []){ const bs = g.ids.map(i => CX[i]), pl = Math.max(0, ...bs.flatMap(b => b.plugs.map(p => p.w - SL))), x0 = Math.min(...bs.map(b => b.x)) - SL - 6 - pl, x1 = Math.max(...bs.map(b => b.x + b.w)) + SL + 6, y0 = Math.min(...bs.map(b => b.y)) - 26, y1 = Math.max(...bs.map(b => b.y + b.h)) + 10; g.r = [x0, y0, x1, y1];
+    s += `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="#ffffff08" stroke="#98a0a9"/><rect x="${x0}" y="${y0}" width="${x1 - x0}" height="20" fill="#303741"/>${txt(x0 + 7, y0 + 14.5, g.t, {b: 1})}${txt(x1 - 7, y0 + 14.5, `${g.ids.length} caixa${g.ids.length > 1 ? 's' : ''}`, {c: '#aab1b9', a: 'end'})}`; }
+  for (const z of CENA.zonas) if (!o.grupos || !ordem.some(i => em.has(i) && CENA.cx[i].nv == z.n)) s += txt(z.x + (z.x ? 7 : 0), 14.5, `${z.n} ${z.t}`, {b: 1}) + (z.x && !o.grupos ? `<path d="M${z.x} 0V${HM}" stroke="#303741" stroke-dasharray="3 3"/>` : '');
+  for (const id of ordem){ const b = CX[id], fo = o.foco == id, im = fo ? 'cf-' + id : id == 'A1' ? 'cu-A1' : 'cx-' + id, op = acesa(id) ? '' : 'opacity=".45"';
+    s += `<g ${op} ${o.clica ? `data-foca="${id}" tabindex="0" role="button" aria-label="caminho de ${nome(id)}"` : ''}><image href="img/cabos/${im}.png" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}"/>`;
+    b.plugs.forEach(p => { const lig = o.ativ == p.t || fo; s += `<rect x="${b.x - p.w}" y="${b.y + p.y + 9}" width="${p.w - 5}" height="15" fill="${ALT}"/><path d="M${b.x - 5} ${b.y + p.y + 16.5}h5" stroke="${ALT}" stroke-width="2"/>${txt(b.x - p.w + 3, b.y + p.y + 20.5, p.t, {s: 10, c: '#000', b: 1})}${lig && o.faixa ? `<rect x="${b.x + 3}" y="${b.y + p.y + 1}" width="${b.w - 6}" height="${p.h - 2}" fill="none" stroke="${ALT}" stroke-width="2"/>` : ''}`; });
+    s += '</g>'; }
+  const tr = (d, c, w, x = '') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" ${x} pointer-events="none"/>`;
+  const fora = `M-9 -9H${W + 9}V${H + 9}H-9Z` + ordem.map(id => { const b = CX[id]; return `M${b.x} ${b.y}h${b.w}v${b.h}h-${b.w}Z`; }).join(''); s += `<clipPath id="${u}"><path clip-rule="evenodd" d="${fora}"/></clipPath>`;
+  const cl = `clip-path="url(#${u})"`, fr = cabos.filter(c => !ac(c.f)), vi = cabos.filter(c => ac(c.f));
+  s += fr.map(c => tr(c.d, FIO, 3, `opacity=".2" ${cl}`)).join('');   // fora do caminho: apagado, e some em cima de caixa
+  for (const id of ordem){ const g = vi.filter(c => c.f.A == id); if (cam) s += g.map(c => tr(c.d, BG, 8)).join('') + g.map(c => tr(c.d, FIO, 3)).join('');   // no foco, acende inteiro
+    else s += g.map(c => tr(c.d, FIO, 3, 'opacity=".32"')).join('') + g.map(c => tr(c.d, BG, 8, cl)).join('') + g.map(c => tr(c.d, FIO, 3, cl)).join(''); }
+  const sl = {}; for (const f of CENA.fios){ const a = sai(CX[f.A]), b = entra(CX[f.B], f.en); sl['s' + f.A] = [a, 1, (sl['s' + f.A] || [])[2] || ac(f)]; sl['e' + f.B + f.en] = [b, -1, ac(f)]; }
+  for (const [p, l, a] of Object.values(sl)) s += `<g ${a ? '' : 'opacity=".35"'} pointer-events="none">${slot(...p, l, 1)}</g>`;
+  s += `<g ${acesa('M') ? '' : 'opacity=".35"'}>${slot(CX.M.x, CX.M.y + CX.M.h - 15, -1, 0)}</g>`;
+  if (o.faixa) s += faixa(o, CX, HM);
+  return `<svg viewBox="0 0 ${W} ${H}" ${o.clica ? '' : 'role="img"'} aria-label="${o.al || 'mapa'}">${s + (o.mais ? o.mais(CX, o) : '')}</svg>`; }
+
+/* ---- a faixa: um grupo por tipo; cada ativador = etiqueta + slot pra cima; "+" cria ---- */
+const FX = 40, VISTA = CENA.vista[1];
+const TIPOS = [['EVENTO', [['kick', EV, 'ENV2'], ['drop', EV, 'ENV1']]], ['ENVELOPE', [['ENV1', ALT], ['ENV2', ALT]]], ['LFO', []], ['SOM', []], ['MIDI', []], ['MÃO', []]];
+const lt = t => t.length * 7.83; let fimFaixa = 0; const chip = {};
+{ let x = 8; for (const t of TIPOS){ t.x = x; x += lt(t[0]) + 9; for (const c of t[1]){ chip[c[0]] = {x, w: lt(c[0]) + 14, cor: c[1], de: c[2]}; x += lt(c[0]) + 14 + 12; } t.m = x; x += 24 + 24; } fimFaixa = x - 24; }
+function faixa(o, CX, y0){
+  let s = `<rect x="0" y="${y0}" width="${W}" height="${FX}" fill="#12151a"/><path d="M0 ${y0}H${W}" stroke="#98a0a9"/>`;
+  const quem = o.ativ || (o.foco && Object.keys(DONO).find(k => DONO[k][0] == o.foco)) || '', liga = k => !o.ativ && !o.foco ? true : k == quem || chip[k].de == quem;
+  for (const t of TIPOS){ s += txt(t.x, y0 + 30, t[0], {c: '#98a0a9'}) + `<rect x="${t.m}" y="${y0 + 15}" width="24" height="20" fill="none" stroke="#666"/>${txt(t.m + 12, y0 + 30, '+', {a: 'middle'})}`; }
+  for (const [k, c] of Object.entries(chip)){ const m = c.x + c.w / 2, a = liga(k); s += `<g ${a ? '' : 'opacity=".4"'}><rect x="${c.x}" y="${y0 + 15}" width="${c.w}" height="20" fill="${c.cor}"/>${o.ativ == k ? `<rect x="${c.x - 2}" y="${y0 + 13}" width="${c.w + 4}" height="24" fill="none" stroke="${SEL}" stroke-width="2"/>` : ''}${txt(m, y0 + 30, k, {a: 'middle', c: '#000', b: 1})}<path d="M${m - 7} ${y0 + 14}v-5l7 -6l7 6v5z" fill="${c.cor}"/></g>`; }
+  if (quem){ const c = chip[quem], b = CX[DONO[quem][0]], p = b.plugs[DONO[quem][1]], X = b.x - p.w + (p.w - 5) / 2, Y = b.y + p.y + 24, m = c.x + c.w / 2, d = `M${m} ${y0 + 3}C${m} ${y0 - 170} ${X} ${Y + 260} ${X} ${Y}`; s += `<path d="${d}" fill="none" stroke="${BG}" stroke-width="8"/><path d="${d}" fill="none" stroke="${ALT}" stroke-width="3"/>`;
+    const e = Object.entries(chip).find(([, v]) => v.de == quem); if (e){ const n = e[1].x + e[1].w / 2, d2 = `M${n} ${y0 + 3}C${n} ${y0 - 34} ${c.x + 5} ${y0 - 34} ${c.x + 5} ${y0 + 13}`; s += `<path d="${d2}" fill="none" stroke="${BG}" stroke-width="8"/><path d="${d2}" fill="none" stroke="${EV}" stroke-width="3"/>`; } }
+  return s; }
+
+/* ---- 1: o caminho ---- */
+function foca(id){ const c = caminho(id), acaba = [...c.cx].filter(i => i[0] == 'S').sort().map(nome); $('#m1').innerHTML = mapa({foco: id, clica: 1, al: 'mapa: clique numa caixa'});
+  $('#dito').innerHTML = `<b>${nome(id)}</b> em foco: ${[id != 'A1' && 'vem de ' + [...c.cx].filter(i => CENA.cx[i].nv == 1).map(nome).join(', '), id[0] != 'S' && 'chega em ' + acaba.join(', ')].filter(Boolean).join(' e ')}. <span style="color:${COTA}">${c.cx.size} de ${ordem.length} caixas, ${c.fs.size} de ${CENA.fios.length} cabos.</span>`; }
+foca('A3');
+$('#m1').addEventListener('click', e => { const g = e.target.closest('[data-foca]'); if (g) foca(g.dataset.foca); });
+$('#m1').addEventListener('keydown', e => { const g = e.target.closest('[data-foca]'); if (g && (e.key == 'Enter' || e.key == ' ')){ e.preventDefault(); foca(g.dataset.foca); $(`#m1 [data-foca="${g.dataset.foca}"]`).focus(); } });
+
+/* ---- 2: os grupos ---- */
+const DY = 330, GR = () => [{t: '2 EFEITOS 1', ids: ['A2', 'A3']}, {t: '3 MIX 1', ids: ['M']}], D1 = {A2: [0, DY], A3: [0, DY]}, HG = CENA.cx.A2.y + CENA.cx.A2.h + DY + 24;
+$('#g0').innerHTML = mapa({grupos: GR(), al: 'antes de mover'});
+$('#gt').textContent = `Depois: arrastei o título EFEITOS 1 para baixo, ${DY} px`;
+$('#g1').innerHTML = mapa({grupos: GR(), desl: D1, H: HG, al: 'depois de mover', mais: (CX, o) => { const [x0, y0, x1] = o.grupos[0].r; return `<rect x="${x0}" y="${y0 - DY}" width="${x1 - x0}" height="${CENA.cx.A2.h + 36}" fill="none" stroke="#98a0a9" stroke-dasharray="5 5" opacity=".7"/>` + cotaV(y0 - DY, y0, x1 - 24, '', -1); }});
+const n0 = conta(caixas(), CENA.fios.map(f => cabo(caixas(), f))), n1 = conta(caixas(D1), CENA.fios.map(f => cabo(caixas(D1), f)));
+const lin = (t, a, b, u = '') => `<tr><th scope="row">${t}</th><td><b>${num(a)}${u}</b></td><td><b>${num(b)}${u}</b><span class="dim">${a == b ? 'igual' : (b > a ? '+' : '−') + num(Math.abs(b - a)) + u}</span></td></tr>`;
+$('#gn').innerHTML = `<thead><tr><th></th><th>antes</th><th>depois</th></tr></thead><tbody>${lin('ligações', CENA.fios.length, CENA.fios.length)}<tr><th scope="row">as mesmas 7, uma a uma</th><td></td><td><b>${n0.liga == n1.liga ? 'sim' : 'NÃO'}</b></td></tr>${lin('cruzamentos', n0.cruz, n1.cruz)}${lin('cabo total', n0.px, n1.px, ' px')}${lin('cabo por cima de caixa', n0.sobre, n1.sobre, ' px')}</tbody>`;
+{ // os 5 gestos, em sequencia
+  const P = 238, cx = (x, y, op = 1) => `<g opacity="${op}"><rect x="${x}" y="${y}" width="46" height="36" fill="#1a1e25" stroke="#98a0a9"/><rect x="${x}" y="${y}" width="46" height="9" fill="#303741"/></g>`, fio = (x1, y1, x2, y2) => `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${FIO}" stroke-width="2.5"/>`, mold = (x, y, w, h, t, op = 1) => `<g opacity="${op}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#ffffff0a" stroke="#98a0a9"/><rect x="${x}" y="${y}" width="${w}" height="18" fill="#303741"/>${txt(x + 5, y + 14, t, {b: 1})}</g>`, seta = (x1, y1, x2, y2) => { const a = Math.atan2(y2 - y1, x2 - x1), h = k => `L${x2 - 10 * Math.cos(a + k)} ${y2 - 10 * Math.sin(a + k)}`; return `<path d="M${x1} ${y1}L${x2} ${y2}M${x2} ${y2}${h(.5)}M${x2} ${y2}${h(-.5)}" stroke="${SEL}" stroke-width="3" fill="none"/>`; };
+  const par = (x, y) => cx(x, y) + cx(x + 66, y) + fio(x - 16, y + 20, x, y + 20) + fio(x + 46, y + 20, x + 66, y + 20);
+  const D = [
+    ['1 escolher', ['arrastar no vazio', 'pega várias'], par(44, 72) + `<rect x="32" y="56" width="136" height="66" fill="#ff9d5218" stroke="${SEL}" stroke-width="2" stroke-dasharray="6 4"/>` + seta(150, 134, 170, 124)],
+    ['2 agrupar', ['Ctrl+G', '(livre hoje)'], mold(32, 44, 136, 76, 'EFEITOS 1') + par(44, 72)],
+    ['3 mover', ['arrastar o título', 'leva tudo junto'], mold(22, 34, 136, 70, 'EFEITOS 1', .3) + mold(56, 74, 136, 70, 'EFEITOS 1') + cx(68, 100) + cx(134, 100) + fio(114, 120, 134, 120) + `<path d="M8 82L68 120" stroke="${FIO}" stroke-width="2.5"/>` + seta(104, 40, 134, 78)],
+    ['4 entrar e sair', ['soltar dentro entra', 'arrastar fora sai'], mold(18, 44, 124, 76, 'EFEITOS 1') + cx(28, 72) + cx(88, 72, .35) + cx(162, 104) + seta(172, 100, 138, 88)],
+    ['5 apagar a moldura', ['as caixas e os', 'cabos ficam'], `<rect x="32" y="44" width="136" height="76" fill="none" stroke="#98a0a9" stroke-dasharray="4 5" opacity=".5"/>` + par(44, 72)]];
+  $('#passos').innerHTML = `<svg viewBox="0 0 1192 214" role="img" aria-label="Os cinco gestos do grupo">${D.map(([t, l, d], i) => `<g transform="translate(${i * P} 0)">${txt(0, 18, t, {b: 1, s: 16})}${d}${l.map((x, j) => txt(0, 178 + j * 19, x, {s: 14})).join('')}${i < 4 ? txt(P - 30, 100, '▸', {s: 20, c: '#98a0a9'}) : ''}</g>`).join('')}</svg>`; }
+
+/* ---- 3: a faixa ---- */
+const pe = CENA.cx.S1.y + CENA.cx.S1.h, F = o => mapa({faixa: 1, H: VISTA, ...o});
+$('#f0').innerHTML = F({al: 'faixa sem foco', mais: () => cotaV(VISTA - FX, VISTA, W - 60, '', 1) + `<path d="M8 ${VISTA - FX - 14}v-12M${fimFaixa} ${VISTA - FX - 14}v-12M8 ${VISTA - FX - 20}H${fimFaixa}" stroke="${COTA}" stroke-width="1.5"/>` + txt((8 + fimFaixa) / 2, VISTA - FX - 28, `${num(R(fimFaixa - 8))} usados, sobram ${num(R(CENA.vista[0] - fimFaixa))} dos ${num(CENA.vista[0])} da janela`, {c: COTA, s: 15, a: 'middle'})});
+$('#f1').innerHTML = F({ativ: 'ENV1', al: 'foco no ENV1'}); $('#f2').innerHTML = F({foco: 'A3', al: 'foco no Matiz'});
+$('#fn').innerHTML = [`Altura: ${FX}. O Q de hoje cobre ${CENA.q.painel[1]} (${CENA.q.painel[1] - FX} a mais). O mapa fica com ${VISTA - FX} dos ${VISTA}, e esta cena usa ${pe}: sobra ${VISTA - FX - pe}.`, 'O verde é evento, o amarelo é envelope. A corrente inteira aparece: drop → ENV1 → espessura.', `O “+” de cada tipo cria um. Puxar a seta até um controle liga. Cabem mais ${Math.floor((CENA.vista[0] - fimFaixa) / (chip.ENV2.x - chip.ENV1.x))} ativadores deste tamanho; depois a faixa rola de lado. As teclas Q e L continuam.`].map(t => `<p>${t}</p>`).join('');
+
+$('#mini').innerHTML = [['caminho', 'Caminho em foco', 'acende o que chega e o que sai', mapa({foco: 'A3'})], ['grupos', 'Grupos', 'mover sem perder ligação', mapa({grupos: GR(), desl: D1, H: HG})], ['faixa', 'Faixa de ativadores', 'sempre à vista, cabos só no foco', F({ativ: 'ENV1'})]].map(([h, t, p, m]) => `<a href="#${h}">${m}<div class="big">${t}</div>${p}</a>`).join('');
+window.CONTAS = {n0, n1, fimFaixa, caminhos: Object.fromEntries(ordem.map(i => [i, [[...caminho(i).cx].sort().join(' '), caminho(i).fs.size]]))};
+}
+</script></body></html>

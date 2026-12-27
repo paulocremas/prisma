@@ -1510,6 +1510,10 @@ def _norm_mod1(v, extra=True):
         d['env'] = {'a': num(q, 'a', 0.0, 16.0, 0.0), 'd': num(q, 'd', 1 / 16, 64.0, 0.5)}
         if isinstance(q.get('h'), (int, float)) and q['h'] > 0:   # SEGURA (2026-12-06): batidas no topo antes de cair
             d['env']['h'] = num(q, 'h', 0.0, 16.0, 0.0)
+        if isinstance(q.get('k'), (int, float)) and q['k'] > 0:   # ASSENTA e NIVEL (ADSR, 2026-12-27): so' quando fogem do padrao (0 e 1)
+            d['env']['k'] = num(q, 'k', 0.0, 16.0, 0.0)
+        if isinstance(q.get('s'), (int, float)) and q['s'] < 1:
+            d['env']['s'] = num(q, 's', 0.0, 1.0, 1.0)
         if q.get('r') is not None:   # FREQUENCIA (envelope de relogio vira LFO; dash_data.env_ciclo): batidas por ciclo
             d['env']['r'] = num(q, 'r', 1 / 16, 64.0, 1.0)
         if isinstance(q.get('hz'), (int, float)) and q['hz'] > 0:
@@ -1568,15 +1572,11 @@ def _acao_verb(k):   # (fase 3: EVENTO VIRA CABO) o que um evento faz no destino
 
 
 
-def _mp(v):
-    """(rodada 6b) o lugar escolhido de uma caixa no MAPA: [x, y] em px (zoom 1), 0..1e5 (o mapa comeca em 0) | None."""
-    try:
-        if not isinstance(v, (list, tuple)) or len(v) != 2 or any(isinstance(x, bool) for x in v):
-            return None
-        xy = [round(max(0, min(1e5, float(x)))) for x in v]
-        return xy if all(x == x for x in xy) else None
-    except (TypeError, ValueError, OverflowError):
+def _cs(v, n=2):
+    """(27/12/2026) a CASA de uma caixa na PLACA do mapa: [coluna, linha]; n=4 = a moldura de um grupo: [coluna, linha, largura, altura]. Inteiros 0..999 | None."""
+    if not isinstance(v, (list, tuple)) or len(v) != n or not all(isinstance(x, int) and not isinstance(x, bool) and 0 <= x <= 999 for x in v):
         return None
+    return list(v) if n == 2 or min(v[2:]) > 0 else None
 
 
 def _norm_overlays(items, dedupe=True):
@@ -1662,8 +1662,11 @@ def _norm_overlays(items, dedupe=True):
                 del o['xy']
         except (KeyError, TypeError, ValueError):
             pass
-        if (mp := _mp(it.get('mp'))):   # (rodada 6b) o LUGAR que ele escolheu no MAPA (px, zoom 1); ausente = o lugar automatico; o native ignora
-            o['mp'] = mp
+        grupo = it.get('file') == 'grupo'   # MOLDURA da placa (pilha GRP_KEY): o nome e as casas; o native ignora
+        if (cs := _cs(it.get('cs'), 4 if grupo else 2)):   # a CASA no mapa; ausente = o lugar automatico; o native ignora
+            o['cs'] = cs
+        if grupo and isinstance(it.get('nome'), str) and it['nome'].strip():
+            o['nome'] = it['nome'].strip()[:32]
         ac = {k: v for k, v in (it.get('acao') or {}).items() if isinstance(it.get('acao'), dict) and _acao_verb(k) and _ev_ok(v)
               and not v.endswith('.on')}
         if ac:              # ACAO por EVENTO (native): {liga|desliga|alterna: ev} = o LIGA; {tocar: ev} = o ▶ do video; {'opcao:<knob>': ev} = o seletor
@@ -1739,8 +1742,8 @@ def _norm_node(it):
             del o['xy']
     except (KeyError, TypeError, ValueError):
         pass
-    if (mp := _mp(it.get('mp'))):   # (rodada 6b) o lugar escolhido no MAPA (= o das fileiras)
-        o['mp'] = mp
+    if (cs := _cs(it.get('cs'))):   # a casa no mapa (= a das fileiras)
+        o['cs'] = cs
     if it.get('fold'):
         o['fold'] = 1
     if it['kind'] == 'mix' and isinstance(it.get('jacks'), int) and 2 <= it['jacks'] <= 16:   # MARCA de mixer (entradas por `slot`); o numero nao limita nada (12-25)
@@ -4736,11 +4739,14 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     am = _norm_mod1({'b': [], 'modo': 'adsr', 'adsr': {'a': 3, 's': 0.5}, 'ent': 'v2', 'id': 'v3', 'lo': 0.1})
     assert am == {'b': [], 'lo': 0.1, 'modo': 'adsr', 'adsr': {'a': 1.0, 'd': 0.3, 's': 0.5, 'r': 0.4}, 'ent': 'v2', 'id': 'v3'}, am   # ADSR no fio
     assert _norm_mod1({'b': [], 'modo': 'adsr', 'ent': 'x y'}) == {'b': [], 'modo': 'adsr', 'adsr': dict(dash_data.ADSR_PADRAO)}, 'ADSR sem entrada valida: fica (sem ent)'
-    mp6 = _norm_overlays([{'file': 'a.png', 'id': 'c1', 'mp': [310.6, '40']}, {'file': '@c1', 'mp': [1, 2, 3]}, {'file': 'b.png', 'mp': 'x'},
-                          {'kind': 'mix', 'id': 'm1', 'mp': [-5, 9]}, {'kind': 'out', 'id': 'o1', 'mp': [True, 1]}])
-    assert (mp6[0]['mp'], mp6[3]['mp']) == ([311, 40], [0, 9]) and not any('mp' in x for x in (mp6[1], mp6[2], mp6[4])), mp6
-    mb6 = _norm_bindings({'@c1': {'shaders': [{'file': 'blur.frag', 'id': 'a1', 'mp': [12, 34]}]}})
-    assert mb6['@c1']['shaders'][0]['mp'] == [12, 34], mb6   # (o atomo da pilha guarda o lugar dele: vai junto nas bindings)
+    cs6 = _norm_overlays([{'file': 'a.png', 'id': 'c1', 'cs': [0, 4]}, {'file': '@c1', 'cs': [1, 2, 3]}, {'file': 'b.png', 'cs': 'x'},
+                          {'kind': 'mix', 'id': 'm1', 'cs': [3, 0]}, {'kind': 'out', 'id': 'o1', 'cs': [True, 1]}, {'file': 'c.png', 'cs': [-1, 2.5]}])
+    assert (cs6[0]['cs'], cs6[3]['cs']) == ([0, 4], [3, 0]) and not any('cs' in x for x in (cs6[1], cs6[2], cs6[4], cs6[5])), cs6
+    cb6 = _norm_bindings({'@c1': {'shaders': [{'file': 'blur.frag', 'id': 'a1', 'cs': [12, 34]}]},
+                          '~grp': {'shaders': [{'file': 'grupo', 'id': 'g1', 'nome': ' meu ', 'cs': [1, 0, 2, 1]}, {'file': 'grupo', 'id': 'g2', 'cs': [1, 0, 0, 1]}]}})
+    assert cb6['@c1']['shaders'][0]['cs'] == [12, 34], cb6   # (o atomo da pilha guarda a casa dele: vai junto nas bindings)
+    g6 = cb6['~grp']['shaders']
+    assert (g6[0]['nome'], g6[0]['cs']) == ('meu', [1, 0, 2, 1]) and 'cs' not in g6[1], g6
     v5 = _norm_overlays([{'file': 'webcam:/dev/video0', 'id': 'c1', 'xy': [12.4, '30'], 'fold': 1, 'n': 3}, {'file': '@c1', 'xy': 'x', 'n': '2'}])
     assert (v5[0]['xy'], v5[0]['fold'], v5[0]['id'], v5[0]['n']) == ([12, 30], 1, 'c1', 3) and not {'xy', 'n'} & set(v5[1]), v5
     gn = _norm_overlays([{'file': 'a.png', 'id': 'c1'}, {'kind': 'out', 'id': 'o1', 'nome': ' saída 1 ', 'rect': [0.5, 0, 0.5, 1], 'xy': [9, 9],

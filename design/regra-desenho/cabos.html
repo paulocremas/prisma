@@ -1,0 +1,138 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>PRISMA: três cabos e três slots</title>
+<meta name="claude:search" content="Comparação visual para o painel do PRISMA, sintetizador de imagem para VJ. A mesma cena desenhada com três jeitos de cabo (contorna, por cima, misto) e três símbolos de slot para ligar arrastando, com cruzamentos, quinas e comprimentos contados. Fundo escuro, caixas reais do painel com medidas em vermelho.">
+<style>
+*{box-sizing:border-box;min-width:0}:root{color-scheme:dark}body{margin:0;background:#0b0d10;color:#e6e9ed;font:15px/1.5 "DejaVu Sans Mono",ui-monospace,Menlo,Consolas,monospace}
+main{max-width:1240px;margin:0 auto;padding:24px}h1{font-size:30px;line-height:1.15;margin:8px 0 6px}h2{font-size:20px;margin:56px 0 6px;border-top:2px solid #555;padding-top:12px}h3{font-size:16px;margin:0 0 4px}p{margin:0 0 12px;max-width:82ch}
+.dim{color:#98a0a9}.sc{overflow-x:auto}.sc svg{display:block;width:100%;min-width:900px;height:auto}
+.tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:24px}.tr>a{color:inherit;text-decoration:none;border:1px solid #303741;background:#12151a;padding:12px}.tr>a:hover,.tr>a:focus-visible{border-color:#fff;outline:0}.tr svg{display:block;width:100%;height:auto}
+.big{font-size:22px;font-weight:bold;line-height:1.25;margin:10px 0 2px}
+table{border-collapse:collapse;width:100%;min-width:720px;table-layout:fixed;margin-top:24px}th,td{text-align:left;padding:7px 12px 7px 0;border-bottom:1px solid #303741;vertical-align:top}thead th{font-size:16px}td b{font-size:18px}td .dim{margin-left:8px}tbody th{font-weight:normal;color:#98a0a9;width:31%}
+.no{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:12px}.no p{margin:0}
+fieldset{border:0;padding:0;margin:20px 0 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}fieldset label{border:1px solid #666;min-height:44px;padding:9px 14px;cursor:pointer}fieldset input{accent-color:#fff}fieldset label:has(:checked){background:#e6e9ed;color:#0b0d10}fieldset label:has(:focus-visible){outline:2px solid #fff;outline-offset:2px}
+@media(max-width:860px){.tr,.no{grid-template-columns:minmax(0,1fr)}table{font-size:13px}}
+</style></head><body><main>
+<h1>Três jeitos de cabo, três slots</h1>
+<p>A mesma cena das duas fotos: 7 caixas, 7 cabos. As caixas são do painel de verdade, com imagem de teste. Medidas em px; <span style="color:#ff6b6b">vermelho = medida</span>. Nada foi mudado no PRISMA.</p>
+<div class="tr" id="mini"></div>
+<div class="sc"><table id="tab"></table></div>
+<fieldset id="qual"><legend class="dim" style="float:left;margin-right:8px">Ver os 3 mapas com o slot:</legend></fieldset>
+<div id="gr"></div>
+<h2 id="slots">Os 3 slots</h2>
+<p>O slot fica encostado na caixa, do lado de fora: cobre 0 px da prévia. Escala 4:1. O pontilhado é a área que aceita o mouse.</p>
+<div class="sc" id="sl"></div>
+<div class="no" id="sn"></div>
+<h2>O slot dentro do mixer</h2>
+<div class="sc" id="mx"></div>
+</main><script src="cabos-cena.js"></script><script>
+{
+const $ = s => document.querySelector(s), COTA = '#ff6b6b', FIO = '#e6e9ed', BG = '#0b0d10', R = Math.round;
+const SL = 14, ALVO = 24, CX = CENA.cx, H = 632, W = CENA.W;
+/* onde ficam os slots: a saida no meio da previa; a entrada tambem, menos no mixer (um por entrada + um vazio na linha "+ entrada") */
+const meio = b => b.y + b.th.y + b.th.h / 2, sai = id => [CX[id].x + CX[id].w, meio(CX[id])], entra = (id, en) => [CX[id].x, en == null ? meio(CX[id]) : CX[id].y + CX[id].ens[en]];
+const VAZIO = [CX.M.x, CX.M.y + CX.M.h - 15], larg = s => s == 'etiq' ? 20 : SL;
+const ordem = Object.keys(CX);
+
+/* ---- os 3 jeitos: cada cabo vira uma lista de pontos (as contas) e um path (o desenho) ---- */
+const contorna = f => { const p = f.pts.map(q => [...q]), a = sai(f.A), b = entra(f.B, f.en); p[0][1] = p[1][1] = a[1]; p[p.length - 1][1] = p[p.length - 2][1] = b[1]; return {pts: p, d: 'M' + p.map(q => q.join(' ')).join('L'), quinas: p.length - 2}; };
+const T0 = .45;   // o caimento do canvas antigo (cableD do 488ccd4, valor de fabrica)
+const cima = (f, T = T0) => { const a = sai(f.A), b = entra(f.B, f.en), A = [a[0] + SL / 2, a[1]], B = [b[0] - SL / 2, b[1]], dist = Math.hypot(B[0] - A[0], B[1] - A[1]), c = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2 + T * (150 + dist) * .8];
+  const pts = []; for (let i = 0; i <= 400; i++){ const t = i / 400, u = 1 - t; pts.push([0, 1].map(k => u * u * A[k] + 2 * u * t * c[k] + t * t * B[k])); }
+  return {pts, d: `M${A}Q${c} ${B}`, quinas: 0}; };
+const vizinho = f => CX[f.B].col - CX[f.A].col == 1;
+const MODOS = {contorna: f => contorna(f), cima: f => cima(f), misto: f => vizinho(f) ? contorna(f) : cima(f)};
+const NOME = {contorna: 'Contorna', cima: 'Por cima', misto: 'Misto'};
+
+/* ---- as contas, tiradas do proprio desenho ---- */
+const seg = p => p.slice(1).map((q, i) => [p[i], q]);
+function conta(cabos){
+  let cruz = [], colas = [], cola = 0, px = 0, sobre = 0, prev = 0, quinas = 0, ang = 90; const caixa = {};
+  cabos.forEach((c, i) => { quinas += c.quinas;
+    for (const [a, b] of seg(c.pts)){ const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(l)); px += l;
+      for (let k = 0; k < n; k++){ const x = a[0] + (b[0] - a[0]) * (k + .5) / n, y = a[1] + (b[1] - a[1]) * (k + .5) / n;
+        for (const [id, o] of Object.entries(CX)) if (x > o.x + 2 && x < o.x + o.w - 2 && y > o.y + 2 && y < o.y + o.h - 2){ sobre += l / n; caixa[id] = 1; if (y > o.y + o.th.y && y < o.y + o.th.y + o.th.h) prev += l / n; } } }
+    for (const g of cabos.slice(i + 1)) if (g.f.A != c.f.A){ const cola0 = cola, cruz0 = cruz.length; let onde = null; for (const [a, b] of seg(c.pts)) for (const [p, q] of seg(g.pts)){
+      const u = [b[0] - a[0], b[1] - a[1]], v = [q[0] - p[0], q[1] - p[1]], det = u[0] * v[1] - u[1] * v[0];
+      if (Math.abs(det) < 1e-9){   // deitados um no outro: dois cabos diferentes parecem um
+        const k = u[0] ? 0 : 1; if (Math.abs(a[1 - k] - p[1 - k]) < 1){ const o = Math.min(Math.max(a[k], b[k]), Math.max(p[k], q[k])) - Math.max(Math.min(a[k], b[k]), Math.min(p[k], q[k])); if (o > 1){ cola += o; colas.push(k ? null : [Math.max(Math.min(a[0], b[0]), Math.min(p[0], q[0])), a[1], o]); onde = [k, Math.max(Math.min(a[k], b[k]), Math.min(p[k], q[k])), a[1 - k]]; } } continue; }
+      const w = [p[0] - a[0], p[1] - a[1]], s = (w[0] * v[1] - w[1] * v[0]) / det, t = (w[0] * u[1] - w[1] * u[0]) / det;
+      if (s > 0 && s <= 1 && t > 0 && t <= 1){ const x = a[0] + s * u[0], y = a[1] + s * u[1], g0 = Math.acos(Math.min(1, Math.abs(u[0] * v[0] + u[1] * v[1]) / Math.hypot(...u) / Math.hypot(...v))) * 180 / Math.PI; cruz.push([x, y]); ang = Math.min(ang, g0); } }
+      if (cola > cola0) cruz = cruz.filter((q, i) => i < cruz0 || Math.abs(q[1 - onde[0]] - onde[2]) > 2); } });
+  return {cruz, colas: colas.filter(Boolean), cola: R(cola), px: R(px), sobre: R(sobre), prev: R(prev), quinas, ang: cruz.length ? R(ang) : null, caixas: Object.keys(caixa)}; }
+const reto = conta(CENA.fios.map(f => ({f, ...cima(f, .1)})));
+const JEITO = {}; for (const m in MODOS){ const cabos = CENA.fios.map(f => ({f, ...MODOS[m](f)})); JEITO[m] = {cabos, n: conta(cabos)}; }
+
+/* ---- os simbolos. x,y = o ponto na borda da caixa; lado 1 = saida, -1 = entrada; est = livre | cheio | pode | nao ---- */
+function slot(s, x, y, lado, est, txt){
+  const cor = est == 'nao' ? '#4a525c' : FIO, fill = est == 'cheio' ? cor : est == 'pode' ? '#4a525c' : BG, sw = est == 'pode' ? 3 : 2, at = `fill="${fill}" stroke="${cor}" stroke-width="${sw}"`;
+  if (s == 'anel') return `<circle cx="${x + lado * SL / 2}" cy="${y}" r="${SL / 2 - sw / 2}" ${at}/>${est == 'cheio' ? `<circle cx="${x + lado * SL / 2}" cy="${y}" r="2.5" fill="${BG}"/>` : ''}`;
+  if (s == 'seta') return lado > 0 ? `<path d="M${x + 1} ${y - 7}h6l6 7l-6 7h-6z" ${at}/>` : `<path d="M${x - 13} ${y - 7}h12v14h-12l6 -7z" ${at}/>`;
+  const w = 20, x0 = lado > 0 ? x : x - w; return `<rect x="${x0 + 1}" y="${y - 8}" width="${w - 2}" height="16" ${at}/><text x="${x0 + w / 2}" y="${y + 4}" text-anchor="middle" font-size="11" font-weight="bold" fill="${est == 'cheio' ? BG : cor}">${txt}</text>`; }
+const SIMB = {anel: 'anel', seta: 'seta', etiq: 'etiqueta'};
+
+function mapa(m, simb, cotas){
+  const {cabos, n} = JEITO[m]; let s = `<rect width="${W}" height="${H}" fill="${BG}"/>`;
+  for (const z of CENA.zonas) s += `<text x="${z.x + (z.x ? 7 : 0)}" y="14" font-size="13" font-weight="bold" fill="${FIO}">${z.n} ${z.t}</text>` + (z.x ? `<path d="M${z.x} 0V${H}" stroke="#303741" stroke-dasharray="3 3"/>` : '');
+  for (const [id, b] of Object.entries(CX)){ s += `<image href="img/cabos/cx-${id}.png" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}"/>`;
+    for (const p of b.plugs) s += `<rect x="${b.x - p.w}" y="${b.y + p.y + 9}" width="${p.w - 5}" height="15" fill="#e8c14a"/><path d="M${b.x - 5} ${b.y + p.y + 16.5}h5" stroke="#e8c14a" stroke-width="2"/><text x="${b.x - p.w + 3}" y="${b.y + p.y + 20.5}" font-size="10" font-weight="bold" fill="#000">${p.t}</text>`; }
+  // contorno escuro por baixo dos cabos de cada ORIGEM: onde cruza sem ligar, o de baixo se interrompe; os irmaos nao se cortam
+  const traco = (d, cor, w, x = '') => `<path d="${d}" fill="none" stroke="${cor}" stroke-width="${w}" ${x}/>`, uid = m + simb + cotas;
+  const fora = `M-9 -9H${W + 9}V${H + 9}H-9Z` + ordem.map(id => { const b = CX[id]; return `M${b.x} ${b.y}h${b.w}v${b.h}h-${b.w}Z`; }).join('');
+  if (m == 'misto') s += `<clipPath id="f${uid}"><path clip-rule="evenodd" d="${fora}"/></clipPath>`;
+  for (const o of ordem){ const g = cabos.filter(c => c.f.A == o), cl = m == 'misto' ? `clip-path="url(#f${uid})"` : '';
+    if (cl) s += g.map(c => traco(c.d, FIO, 3, 'opacity=".32"')).join('');
+    s += g.map(c => traco(c.d, BG, 8, cl)).join('') + g.map(c => traco(c.d, FIO, 3, cl)).join(''); }
+  if (m == 'contorna'){ for (const c of cabos) for (const g of cabos) if (c != g && c.f.A == g.f.A && g.pts.length > 2 && c.pts[1][0] > g.pts[1][0]) s += `<rect x="${g.pts[1][0] - 5}" y="${g.pts[1][1] - 5}" width="10" height="10" fill="${FIO}"/>`;
+    for (const [x, y] of CENA.nos.slice(2)) s += `<rect x="${x - 5}" y="${y - 5}" width="10" height="10" fill="${FIO}"/>`; }
+  const saem = {}; for (const f of CENA.fios) saem[f.A] = (saem[f.A] || 0) + 1;
+  for (const id in saem) s += slot(simb, ...sai(id), 1, 'cheio', saem[id]);
+  for (const f of CENA.fios) s += slot(simb, ...entra(f.B, f.en), -1, 'cheio', f.A);
+  s += slot(simb, ...VAZIO, -1, 'livre', '');
+  if (cotas){   // o numero de cada cruzamento vai no 1o canto livre: longe de slot, de outro circulo e de outro numero
+    const evita = [...CENA.fios.flatMap(f => [[sai(f.A)[0] + 7, sai(f.A)[1]], [entra(f.B, f.en)[0] - 7, entra(f.B, f.en)[1]]]), [VAZIO[0] - 7, VAZIO[1]], ...n.cruz];
+    n.cruz.forEach(([x, y], i) => { const d = q => Math.min(...evita.map(e => Math.hypot(e[0] - q[0], e[1] - q[1]))), ops = [[17, -15], [-17, -15], [17, 17], [-17, 17], [0, -20], [0, 22]].map(o => [x + o[0], y + o[1]]), q = ops.find(o => d(o) >= 18) || ops.sort((a, b) => d(b) - d(a))[0]; evita.push(q);
+      s += `<circle cx="${x}" cy="${y}" r="11" fill="none" stroke="${COTA}" stroke-width="2"/><text x="${q[0]}" y="${q[1] + 5}" text-anchor="middle" font-size="14" font-weight="bold" fill="${COTA}" stroke="${BG}" stroke-width="4" paint-order="stroke">${i + 1}</text>`; }); }
+  if (cotas) for (const [x, y, o] of n.colas) s += `<path d="M${x} ${y - 7}V34H${x + o}V${y - 7}" stroke="${COTA}" stroke-width="1.5" fill="none"/><text x="${x + o / 2}" y="30" text-anchor="middle" font-size="13" font-weight="bold" fill="${COTA}" stroke="${BG}" stroke-width="4" paint-order="stroke">2 cabos viram 1: ${R(o)}</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${NOME[m]}: ${n.cruz.length} cruzamentos">${s}</svg>`; }
+
+/* ---- a pagina ---- */
+const N = m => JEITO[m].n, ms = Object.keys(MODOS), base = N('contorna');
+$('#mini').innerHTML = ms.map(m => `<a href="#${m}">${mapa(m, 'anel', 0)}<div class="big">${NOME[m]}</div>${{contorna: 'o de hoje: nunca passa por cima de caixa', cima: 'curvo, como no canvas antigo', misto: 'vizinho reto, salto por cima e transparente'}[m]}</a>`).join('');
+const dif = (v, b, u = '') => v == b ? 'igual' : `${v > b ? '+' : '−'}${Math.abs(v - b).toLocaleString('pt-BR')}${u}`;
+const li = (t, g, u = '') => `<tr><th scope="row">${t}</th>${ms.map(m => `<td><b>${g(N(m)).toLocaleString('pt-BR')}${u}</b>${m == 'contorna' ? '' : `<span class="dim">${dif(g(N(m)), g(base), u)}</span>`}</td>`).join('')}</tr>`;
+$('#tab').innerHTML = `<thead><tr><th></th>${ms.map(m => `<th>${NOME[m]}</th>`).join('')}</tr></thead><tbody>` + li('quinas, somando os 7 cabos', n => n.quinas) + li('cruzamentos entre cabos de origens diferentes', n => n.cruz.length) + li('menor ângulo de cruzamento', n => n.ang ?? 0, '°') + li('trecho em que dois cabos diferentes viram um', n => n.cola, ' px') + li('cabo total', n => n.px, ' px') + li('cabo por cima de caixa', n => n.sobre, ' px') + li('dele, por cima de prévia', n => n.prev, ' px') + '</tbody>';
+$('#qual').insertAdjacentHTML('beforeend', Object.entries(SIMB).map(([k, t], i) => `<label><input type="radio" name="s" id="s-${k}" value="${k}"${i ? '' : ' checked'}> ${t}</label>`).join(''));
+const NOTA = {contorna: ['O quadrado branco é emenda: ali o cabo se divide. Cruzar sem quadrado não liga.', `O cabo corre no vão, então o vão cresce para caber slot e cabo: o mapa vai de ${CENA.Whoje.toLocaleString('pt-BR')} para ${W.toLocaleString('pt-BR')} px (+${W - CENA.Whoje}).`, `O cabo A2 → M encosta na base do A3 (${R(entra('M', 1)[1] - CX.A3.y - CX.A3.h)} px de folga). Já é assim hoje.`],
+  cima: ['Não existe emenda: cada cabo vai de um slot a outro, inteiro.', 'O caimento é o do canvas antigo. Ele livra a prévia, mas tapa nome e valor dos controles.', `Quase reto (caimento 0,10 no lugar de 0,45), ele cobriria ${reto.prev} px de prévia em vez de ${JEITO.cima.n.prev}.`],
+  misto: ['Os vizinhos ficam como hoje. Só o salto passa por cima.', 'Em cima de caixa o cabo fica a 32%: dá para ler o que está embaixo. No foco ele acenderia inteiro.', 'Também não tem emenda.']};
+function grandes(simb){ $('#gr').innerHTML = ms.map(m => `<h2 id="${m}">${NOME[m]}</h2><div class="sc">${mapa(m, simb, 1)}</div><div class="no">${NOTA[m].map(t => `<p>${t}</p>`).join('')}</div>`).join(''); }
+grandes('anel'); $('#qual').addEventListener('change', e => grandes(e.target.value));
+
+/* cota: linha com os dois tracos e o numero tirado das pontas (k = escala do desenho) */
+const cotaH = (x1, x2, y, k, t = '') => `<path d="M${x1} ${y - 6}v12M${x2} ${y - 6}v12M${x1} ${y}H${x2}" stroke="${COTA}" fill="none"/><text x="${(x1 + x2) / 2}" y="${y - 9}" text-anchor="middle" font-size="15" fill="${COTA}">${t}${R((x2 - x1) / k * 10) / 10}</text>`;
+const cotaV = (y1, y2, x, k, dir = 1) => `<path d="M${x - 6} ${y1}h12M${x - 6} ${y2}h12M${x} ${y1}V${y2}" stroke="${COTA}" fill="none"/><text x="${x + dir * 10}" y="${(y1 + y2) / 2 + 5}" text-anchor="${dir > 0 ? 'start' : 'end'}" font-size="15" fill="${COTA}">${(R((y2 - y1) / k * 10) / 10).toLocaleString('pt-BR')}</text>`;
+{ // os 3 simbolos cotados: a borda de duas caixas vizinhas, o vao real entre elas, e os 4 estados
+  const vao = CX.M.x - CX.A3.x - CX.A3.w, C = 397; let s = '';
+  Object.keys(SIMB).forEach((k, i) => { const x0 = i * C, w = larg(k), esc = 4, a = x0 + 56, b = a + vao * esc, y = 150, g = (x, y, h) => `<g transform="translate(${x} ${y}) scale(${esc})">${h}</g>`;
+    s += `<text x="${x0}" y="20" font-size="18" font-weight="bold" fill="#fff">${SIMB[k]}</text>`;
+    s += `<rect x="${x0}" y="70" width="${a - x0}" height="160" fill="#1a1e25"/><rect x="${b}" y="70" width="56" height="160" fill="#1a1e25"/><text x="${x0 + 6}" y="90" font-size="13" fill="#98a0a9">sai</text><text x="${b + 6}" y="90" font-size="13" fill="#98a0a9">entra</text>`;
+    s += `<path d="M${a + w * esc} ${y}H${b - w * esc}" stroke="${FIO}" stroke-width="${3 * esc}"/>`;
+    s += g(a, y, slot(k, 0, 0, 1, 'cheio', '3')) + g(b, y, slot(k, 0, 0, -1, 'cheio', 'A1'));
+    const al = ALVO * esc; for (const cx of [a + w * esc / 2, b - w * esc / 2]) s += `<rect x="${cx - al / 2}" y="${y - al / 2}" width="${al}" height="${al}" fill="none" stroke="${COTA}" stroke-dasharray="4 4"/>`;
+    s += cotaH(a, a + w * esc, 60, esc) + cotaH(a + w * esc, b - w * esc, 60, esc) + cotaH(b - w * esc, b, 60, esc) + cotaH(a, b, 258, esc, 'vão ') ;
+    s += cotaV(y - al / 2, y + al / 2, a + w * esc / 2 - al / 2 - 8, esc, -1);
+    [['livre', 'livre'], ['cheio', 'ligado'], ['pode', 'aceita'], ['nao', 'recusa']].forEach(([e, t], j) => { const X = x0 + 8 + j * 92, Y = 318; s += `<g transform="translate(${X} ${Y}) scale(2.4)">${slot(k, 0, 0, 1, e, e == 'cheio' ? '1' : '')}</g><text x="${X}" y="${Y + 42}" font-size="13" fill="#e6e9ed">${t}</text>`; }); });
+  $('#sl').innerHTML = `<svg viewBox="0 0 1192 372" role="img" aria-label="Os três símbolos de slot com medidas">${s}</svg>`;
+  $('#sn').innerHTML = ['O que você já conhecia do canvas antigo. Entrada e saída são iguais: quem diz o lado é a posição.', 'Diz para onde a imagem vai. A ponta da saída tem o formato do encaixe da entrada.', 'Diz quem é, sem seguir o cabo: na entrada, de onde vem (A1); na saída, quantos cabos saem (3).'].map(t => `<p>${t}</p>`).join('');
+}
+{ // o mixer em 2x, com os slots: um por entrada e um vazio
+  const K = 2, b = CX.M, ys = [...b.ens, b.h - 15], corta = b.th.y + b.th.h - 6, ox = 300, Hm = (b.h - corta) * K + 50; let s = '';
+  ['anel', 'seta', 'etiq'].forEach((k, i) => { const x = 110 + i * 397, y0 = 20;
+    s += `<svg x="${x}" y="${y0}" width="${b.w * K * .62}" height="${(b.h - corta) * K}" viewBox="0 ${corta} ${b.w * .62} ${b.h - corta}"><image href="img/cabos/cx-M.png" width="${b.w}" height="${b.h}"/></svg>`;
+    ys.forEach((yy, j) => { const y = y0 + (yy - corta) * K; s += `<g transform="translate(${x} ${y}) scale(${K})">${j < 2 ? `<path d="M-40 0H-${larg(k) - 1}" stroke="${FIO}" stroke-width="3"/>` : ''}${slot(k, 0, 0, -1, j < 2 ? 'cheio' : 'livre', ['A1', 'A2', ''][j])}</g>`; });
+    ys.slice(1).forEach((yy, j) => { s += cotaV(y0 + (ys[j] - corta) * K, y0 + (yy - corta) * K, x - 92, K, 1); }); });
+  $('#mx').innerHTML = `<svg viewBox="0 0 1192 ${Hm}" role="img" aria-label="O mixer com um slot por entrada e um vazio no fim">${s}</svg>`;
+  $('#mx').insertAdjacentHTML('afterend', '<p style="margin-top:12px">Um slot por entrada e um vazio no fim, na linha “+ entrada”. Soltar um cabo no vazio cria a entrada, e aparece outro vazio. Entre um alvo de 24 px e o seguinte sobram ' + R(ys[1] - ys[0] - ALVO) + ' px.</p>');
+}
+window.CONTAS = Object.fromEntries(ms.map(m => [m, N(m)]));
+}
+</script></body></html>

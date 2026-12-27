@@ -5,20 +5,18 @@ Corta o bloco entre as linhas "// MAPA:início" e "// MAPA:fim" do dash5.html e 
   1. VOLTA: as 3 mesas do clicável (design/prototipos-painel/clicavel/cena.js) viram OVERLAYS/BINDINGS de verdade e o MAPA.topo
      devolve as MESMAS faixas, ramos, níveis, entradas do MIX e marcas (▒ / ↺) — o rótulo de cada etapa = o do clicável;
   2. as CENAS DE VERDADE (src/tuning.py do repo e o da pasta de dados do app, se houver) passam pelo topo sem perder nada;
-  3. cada vista do mapa SOLTO (rodada 6: cada etapa em foco, sem e com o Q; a janela e a lente não mudam o layout) MONTA, sem caixa sobre
-     caixa, sem fio por dentro de caixa, sem etapa sumida, e o foco não move caixa nenhuma;
-  4. fio cruzando fio: o clicável, nenhuma vista; nas cenas de verdade, o número é o de hoje (CRUZA_REAIS): piorou = falha;
-  5. (rodada 6b) caixa com LUGAR ESCOLHIDO (mp): pra frente, pra trás, em cima de um vão, o mix embaixo: monta, fica onde ele pôs, fio com caminho;
-  6. (revisão, A1) o plugue do movimento em 0, 1, 2 e todos os efeitos: nenhum fio por dentro de caixa.
+  3. (27/12/2026) a PLACA: cada mesa MONTA em casas: uma caixa por casa, fonte só na coluna 0, saída só na última, caixa nenhuma por cima de outra, trilha
+     nenhuma por cima de caixa, duas origens nunca na mesma linha (cruzar em ângulo reto pode), grupo sem encavalar e nunca vazio;
+  4. com 0, 1, 2 e todos os efeitos com movimento, o mesmo;
+  5. MUDANÇAS AO ACASO (semente fixa): mover caixa e grupo, abrir coluna, trocar, agrupar, pôr e tirar etapa: tudo de (3) segue valendo, mover nunca muda
+     fio, o limite recusa, e a casa gravada volta igual (o que o painel grava = o que ele desenha);
+  6. a caixa NOVA nasce no lugar que se espera (depois de A; no meio do fio; em paralelo; fonte e saída nas colunas delas).
 Uso: .venv/bin/python tests/mapa_layout.py [-v]   (precisa do node; sem ele, avisa e sai 0)"""
 import glob, json, os, re, shutil, subprocess, sys
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(RAIZ, 'src'))
 import dash_data as D   # noqa: E402
-
-CRUZA_REAIS = 116   # vistas com fio cruzando fio nas cenas de verdade do app (trava contra piora; baixar quando melhorar). Rodada 6: 309 → 116 (sobra a faixa que entra 2× no mix: a fonte direto e o fim)
-
 
 def bloco():
     linhas = open(os.path.join(RAIZ, 'dash5.html'), encoding='utf-8').read().split('\n')
@@ -73,42 +71,32 @@ const {LY, topo, veste} = MAPA;
 const vm = require('vm'), fs = require('fs');
 const C = {}; vm.runInNewContext(fs.readFileSync(entrada.cena, 'utf8') + '\nObject.assign(C, {cenaPequena, cenaGrande, cenaLotada});', {C});
 
-/* (rodada 6, 2026-12-23) o mapa SOLTO: o tamanho da janela e o painel (a lente é modal) não mudam o layout; cada foco, sem e com o Q (o Q põe o
-   número do alvo nas linhas: a caixa pode alargar) */
-function vistas(G, focos){
-  const out = [];
-  for (const painel of [null, 'qm']) for (const foco of focos) out.push({tam: 'solto', painel, V: {foco, livre: true, qm: painel == 'qm', pre: false, nCenas: 8}});
-  return out;
-}
-/* o que o layout promete, medido na geometria (o confere() do clicável mede o texto no DOM; isto é a parte pura) */
+/* o que a placa promete, medido na geometria */
 function confere(G, L){
-  const ruim = [], cx = Object.entries(L.caixas).map(([id, b]) => ({id, ...b})).concat(Object.entries(L.sats).map(([id, b]) => ({id, ...b})));
+  const ruim = [], E = L.E, casas = {}, cx = Object.entries({...L.caixas, ...L.sats}).map(([id, b]) => ({id, ...b}));
+  for (const [i, b] of Object.entries(E.cx)){ const k = b.c + ',' + b.r; if (casas[k]) ruim.push(`duas na casa ${k}: ${casas[k]} e ${i}`); casas[k] = i;
+    const nv = G.nos[i].nv; if ((nv == 1 && !G.nos[i].sem) != (b.c == 0) || (nv == 5) != (b.c == E.cols)) ruim.push('fora da zona: ' + i); }
+  E.gr.forEach((g, i) => { if (!LY.doGr(E, g).length) ruim.push('grupo vazio'); if (g.c < 1 || g.c + g.w > E.cols) ruim.push('grupo fora');
+    E.gr.forEach((q, j) => { if (j > i && g.c < q.c + q.w && q.c < g.c + g.w && g.r < q.r + q.h && q.r < g.r + g.h) ruim.push('grupos em cima um do outro'); }); });
   for (let i = 0; i < cx.length; i++) for (let j = i + 1; j < cx.length; j++){ const a = cx[i], b = cx[j];
     if (a.x < b.x + b.w - .5 && b.x < a.x + a.w - .5 && a.y < b.y + b.h - .5 && b.y < a.y + a.h - .5) ruim.push(`caixa sobre caixa: ${a.id} × ${b.id}`); }
-  for (const b of cx) if (b.x < -.5 || b.x + b.w > L.W + .5 || b.y < -.5 || b.y + b.h > L.H + .5) ruim.push(`caixa fora do mapa: ${b.id}`);
-  for (const f of L.fios){ for (let i = 1; i < f.pts.length; i++){ const [p, q] = [f.pts[i - 1], f.pts[i]];
-    const lx = Math.min(p[0], q[0]), hx = Math.max(p[0], q[0]), ly = Math.min(p[1], q[1]), hy = Math.max(p[1], q[1]);
-    for (const b of cx){ if ((b.id == f.A && lx >= b.x + b.w - 1) || (b.id == f.B && hx <= b.x + 1)) continue;
-      if (hx > b.x + .5 && lx < b.x + b.w - .5 && hy > b.y + .5 && ly < b.y + b.h - .5) ruim.push(`fio ${f.de}→${f.para} por dentro de ${b.id}`); } } }
-  for (const id of Object.keys(G.nos)) if (!L.caixas[id] && !L.rep[id]) ruim.push(`sumiu: ${id}`);
-  for (const a of L.avisos) if (/sem caminho/.test(a)) ruim.push(a);
-  return ruim;
+  for (const b of cx) if (b.x < -.5 || b.x + b.w > L.W + .5 || b.y < LY.K.ZH || b.y + b.h > L.H + .5) ruim.push(`caixa fora do mapa: ${b.id}`);
+  const seg = L.fios.flatMap(f => f.pts.slice(1).map((p, i) => [f.pts[i], p, f.de, f.para]));
+  for (const [a, b, A, B] of seg){ const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
+    for (const c of cx) if (x1 > c.x + 1 && x0 < c.x + c.w - 1 && y1 > c.y - 2 && y0 < c.y + c.h + 2) ruim.push(`trilha ${A}→${B} por cima de ${c.id}`); }
+  for (let i = 0; i < seg.length; i++) for (let j = i + 1; j < seg.length; j++){ const [a, b, A] = seg[i], [c, d, B] = seg[j]; if (A == B) continue;
+    for (const k of [0, 1]) if (a[k] == b[k] && c[k] == d[k] && Math.abs(a[k] - c[k]) < 5 && Math.min(Math.max(a[1 - k], b[1 - k]), Math.max(c[1 - k], d[1 - k])) - Math.max(Math.min(a[1 - k], b[1 - k]), Math.min(c[1 - k], d[1 - k])) > 5) ruim.push(`trilhas de ${A} e ${B} na mesma linha`); }
+  for (const id of Object.keys(G.nos)) if (!L.caixas[id]) ruim.push(`sumiu: ${id}`);
+  const quer = LY.arestas(G).map(f => f.de + '>' + f.para + '>' + (f.en ?? '')).sort() + '', tem = L.fios.map(f => f.de + '>' + f.para + '>' + (f.en ?? '')).sort() + ''; if (quer != tem) ruim.push('trilha a mais ou a menos');
+  for (const f of L.fios){ const a = L.caixas[f.de], b = L.caixas[f.para], p = f.pts[0], q = f.pts[f.pts.length - 1]; if (p[0] != a.x + a.w || p[1] != a.y + LY.K.SY || q[0] != b.x || q[1] != b.y + b.geo.ent[f.en ?? 0]) ruim.push(`a trilha ${f.de}→${f.para} não toca os pinos`); }
+  return [...new Set(ruim)];
 }
+const V0 = {nCenas: 8};
 function varre(nome, G){
-  const r = {nome, vistas: 0, naoMonta: [], ruim: [], cruza: {solto: 0}, ms: []}, lugar = {};
-  for (const v of vistas(G, Object.keys(G.nos))){
-    let L; const t0 = performance.now();
-    try { L = LY.monta(G, v.V); } catch (e){ r.ruim.push(`${v.tam} ${v.painel || '-'} ${v.V.foco}: ERRO ${e.message} ${(e.stack || '').split('\n')[1] || ''}`); continue; }
-    r.ms.push(performance.now() - t0); r.vistas++;
-    if (!L){ r.naoMonta.push(`${v.tam} ${v.painel || '-'} ${v.V.foco}`); continue; }
-    for (const x of confere(G, L)) r.ruim.push(`${v.tam} ${v.painel || '-'} ${v.V.foco}: ${x}`);
-    const cz = LY.cruzes(L.fios); if (cz.length){ r.cruza[v.tam]++; if (!r.cruzaEx) r.cruzaEx = cz.slice(0, 4).map(([f, g]) => `${f.de}→${f.para} × ${g.de}→${g.para}`).join(' · '); }
-    // o FOCO não move caixa nenhuma (pedido dele: "evitar mexer no formato das coisas")
-    const sig = JSON.stringify(Object.entries(L.caixas).map(([id, b]) => [id, b.x, b.y, b.w, b.h])), pk = v.painel || '-';
-    if (lugar[pk] == null) lugar[pk] = sig; else if (lugar[pk] != sig && !r.ruim.some(x => /o foco mexeu/.test(x))) r.ruim.push(`${pk} ${v.V.foco}: o foco mexeu nas caixas`);
-  }
-  r.ms.sort((a, b) => a - b); r.msMed = r.ms[r.ms.length >> 1]; r.msMax = r.ms[r.ms.length - 1]; delete r.ms;
-  return r;
+  const r = {nome, naoMonta: 0, ruim: [], ms: 0}, t0 = performance.now(); let L;
+  try { L = LY.monta(G, V0); } catch (e){ r.ruim.push(`ERRO ${e.message} ${(e.stack || '').split('\n')[1] || ''}`); return r; }
+  r.ms = performance.now() - t0; if (!L){ r.naoMonta = Object.keys(G.nos).length ? 1 : 0; return r; }
+  r.ruim = confere(G, L); r.H = L.fios.filter(f => f.k == 'H').length; r.fios = L.fios.length; r.grupos = L.E.gr.map(g => g.t); return r;
 }
 
 /* 1. VOLTA: a mesa do clicável → OVERLAYS/BINDINGS de verdade (o id da fileira = o rótulo do clicável) → topo */
@@ -147,8 +135,6 @@ for (const [nome, fn] of [['pequena', C.cenaPequena], ['grande', C.cenaGrande], 
   // veste com a roupa do clicável (os mesmos controles) e o mesmo botão: o layout tem de dar o MESMO mapa
   const G = veste(T, u => { const o = g.nos[u.row.id] || {}; return {nm: o.nm || u.file, im: o.im, cs: o.cs || [], inf: o.inf, infm: o.infm}; },
     (u, x) => { const o = g.nos[u.row.id]; return {nm: o.en[x.i].nm, md: o.en[x.i].md, c: o.en[x.i].c}; });
-  const lab = {}; for (const r of Object.keys(T.G.nos)) lab[rid(r)] = r;
-  G.botoes = Object.fromEntries(Object.entries(g.botoes || {}).map(([b, bt]) => [b, {...bt, alvo: [lab[bt.alvo[0]], bt.alvo[1]]}]));
   resultados.push(Object.assign(varre('clicável:' + nome, G), {clicavel: 1}));
 }
 
@@ -177,7 +163,7 @@ const caso = (nome, ov, bd, espera) => { let erro = null, T;
   try { T = topo(ov, bd, f => /Gera/.test(f) ? 'gerador' : ''); const x = espera(T.G, T.un); if (x !== true) erro = x || 'não bateu'; }
   catch (e){ erro = 'ERRO ' + e.message; }
   if (!erro){ const G = veste(T, (u, r) => ({nm: r, cs: [{n: 'força', v: 50, q: 'mao', r: ''}]}), (u, x, de) => ({nm: de, md: 'normal', c: {n: 'opac.', v: 100, q: 'mao', r: ''}}));
-    const R = varre('caso ' + nome, G); if (R.naoMonta.length || R.ruim.length) erro = 'mapa: ' + [...R.naoMonta, ...R.ruim].slice(0, 3).join(' | '); }
+    const R = varre('caso ' + nome, G); if (R.naoMonta || R.ruim.length) erro = 'mapa: ' + [...(R.naoMonta ? ['não monta'] : []), ...R.ruim].slice(0, 3).join(' | '); }
   casos.push({nome, erro}); };
 const at = (file, o = {}) => ({shaders: [{file, ...o}]}), J = x => JSON.stringify(x);
 caso('solto e gerador', [{file: 'cam', id: 'c'}, {file: '@-', dup: 1, id: 's'}, {file: '@-', dup: 2, id: 'g'}, {kind: 'out', id: 'o', layers: [{from: '@c'}, {from: '@g'}]}],
@@ -201,28 +187,47 @@ caso('ramo do meio de uma pilha', [{file: 'cam', id: 'c'}, {file: '@i2', dup: 1,
 caso('laço sem fonte', [{file: '@y', dup: 1, id: 'x'}, {file: '@x', dup: 2, id: 'y'}, {kind: 'out', id: 'o', layers: [{from: '@y'}]}],
   {'@y#1': at('A'), '@x#2': at('B')}, G => !!G.nos.S1 || J(G));
 caso('cena antiga sem saída (migrate_graph)', entrada.antiga, {}, G => G.nos.S1 && G.nos.S1.en && G.nos.S1.en.length == 2 || J(G));
-/* 4. (rodada 6b) a caixa com LUGAR ESCOLHIDO (mp, arrastada por ele): pra frente, pra trás, em cima de um vão, o MIX embaixo de tudo, duas juntas —
-   o mapa monta, a caixa fica onde ele pôs, sem caixa sobre caixa, sem fio por dentro de caixa, todo fio com caminho (também o que volta pra trás) */
-const movidos = [];
-{ const ov = [{file: 'cam', id: 'c'}, {file: 'vid', id: 'v'}, {file: '@c', dup: 1, id: 'e1'}, {file: '@e1', dup: 2, id: 'e2'}, {file: '@e2', dup: 3, id: 'e3'},
-    {file: '@v', dup: 4, id: 'f1'}, {kind: 'mix', id: 'm', layers: [{from: '@e3'}, {from: '@f1'}]}, {kind: 'out', id: 'o', layers: [{from: '@m'}]}];
-  const bd = {'@c#1': at('A', {id: 'a1'}), '@e1#2': at('B', {id: 'a2'}), '@e2#3': at('C', {id: 'a3'}), '@v#4': at('D', {id: 'a4'})};
-  const lugar = u => u.kind === 'atom' ? u.it : u.row;
-  const monta = () => { const T = topo(ov, bd, () => ''); return veste(T, (u, r) => ({nm: r, cs: [{n: 'força', v: 50, q: 'mao', r: ''}, {n: 'giro', v: 20, q: 'alt', r: 'LFO1'}],
-    ...(lugar(u).mp ? {mp: lugar(u).mp} : {})}), (u, x, de) => ({nm: de, md: 'normal', c: {n: 'opac.', v: 100, q: 'mao', r: ''}})); };
-  const L0 = LY.monta(monta(), {foco: null, livre: true, nCenas: 8});
-  const meio = bd['@e1#2'].shaders[0], mix = ov[6], fim = bd['@e2#3'].shaders[0];   // o 2º efeito da faixa A (o fio chega e sai), o MIX, o 3º efeito
-  for (const [nome, poe] of [['pra frente', [[meio, [L0.W + 40, 120]]]], ['pra trás', [[meio, [60, L0.H + 30]]]], ['em cima de um vão', [[meio, [L0.X[2] - 90, L0.H + 30]]]],
-                             ['o mix embaixo de tudo', [[mix, [L0.X[1], L0.H + 40]]]], ['duas juntas, trocadas', [[meio, [L0.X[3] + 40, L0.H + 30]], [fim, [L0.X[1], L0.H + 30]]]]]){
-    for (const [o, xy] of poe) o.mp = xy;
-    let erro = null;
-    try { const G = monta(), R = varre('movida ' + nome, G), L = LY.monta(G, {foco: null, livre: true, nCenas: 8});
-      erro = [...R.naoMonta, ...R.ruim].slice(0, 3).join(' | ') || null;
-      for (const [o, xy] of poe){ const r = Object.keys(G.nos).find(r => G.nos[r].mp === o.mp), b = r && L.caixas[r];
-        if (!b || b.x != xy[0] || b.y != xy[1]) erro = (erro ? erro + ' | ' : '') + `a caixa ${r} devia ficar em ${xy}: ${b && [b.x, b.y]}`; }
-    } catch (e){ erro = 'ERRO ' + e.message + ' ' + (e.stack || '').split('\n')[1]; }
-    movidos.push({nome, erro});
-    for (const [o] of poe) delete o.mp; } }
+/* 4. a CAIXA NOVA e as MUDANÇAS AO ACASO: uma mesa de mentira (fontes, efeitos, mixers, saídas) passando pelo topo de verdade a cada passo */
+const novas = [], acaso = {passos: 0, erros: [], recusas: 0, moveu: 0, novos: 0, grupos: 0};
+{ const mesa = () => ({ov: [{file: 'cam', id: 'c'}, {file: 'vid', id: 'v'}, {file: '@c', dup: 1, id: 'e1'}, {file: '@e1', dup: 2, id: 'e2'}, {file: '@v', dup: 3, id: 'f1'},
+    {kind: 'mix', id: 'm', layers: [{from: '@e2'}, {from: '@f1'}]}, {file: '@m', dup: 4, id: 'g1'}, {kind: 'out', id: 'o', layers: [{from: '@g1'}]}, {kind: 'out', id: 'p', layers: [{from: '@e1'}]}], n: 4, gr: null});
+  const lugar = {}, grafo = M => { const bd = {}; for (const o of M.ov) if (!o.kind && o.file[0] == '@') bd[o.file + '#' + o.dup] = {shaders: [{file: 'E', id: 'a_' + o.id}]};
+    const T = topo(M.ov, bd, () => ''), id = r => T.un[r].row.id;
+    const G = veste(T, (u, r) => ({nm: r, cs: u.kind === 'atom' ? [{n: 'força', v: 50, q: 'mao', r: ''}, ...(u.row.id > 'f' ? [{n: 'giro', v: 20, q: 'alt', r: 'LFO1'}] : [])] : [], ...(u.kind == 'mix' ? {inf: ['+']} : {}), ...(M.casa && M.casa[u.row.id] ? {casa: M.casa[u.row.id]} : {})}),
+      (u, x, de) => ({nm: de, md: 'normal', c: {n: 'opac.', v: 100, q: 'mao', r: ''}})); if (M.gr) G.grupos = M.gr; return {G, T, id}; };
+  const grava = (M, E, id) => { M.casa = Object.fromEntries(Object.entries(E.cx).map(([r, b]) => [id(r), [b.c, b.r]])); M.gr = E.gr.map(g => ({...g})); };
+  const onde = M => { const {G, id} = grafo(M), E = LY.casas(G); return Object.fromEntries(Object.entries(E.cx).map(([r, b]) => [id(r), b.c + ',' + b.r])); };
+  const caso2 = (nome, mexe, quer) => { const M = mesa(), a = grafo(M); grava(M, LY.casas(a.G), a.id); const antes = onde(M); mexe(M); const d = onde(M), x = quer(d, antes); novas.push({nome, erro: x === true ? null : JSON.stringify([x, antes, d])}); };
+  const le = (M, id) => M.ov.find(o => o.id == id), novo = (M, id, de) => { M.ov.push({file: '@' + de, dup: ++M.n, id}); };
+  caso2('gravar não muda nada', () => {}, (d, a) => JSON.stringify(d) == JSON.stringify(a));
+  caso2('no meio do fio e2 → mix: abre uma coluna entre os dois', M => { novo(M, 'n', 'e2'); le(M, 'm').layers[0].from = '@n'; }, (d, a) => d.n == '3,0' && d.e2 == a.e2 && d.m[0] == +a.m[0] + 1 || 'n devia ficar em 3,0');
+  caso2('depois do último (g1): a coluna do lado', M => { novo(M, 'n', 'g1'); le(M, 'o').layers[0].from = '@n'; }, (d, a) => d.n == (+a.g1[0] + 1) + ',' + a.g1.slice(2) || d.n);
+  caso2('em paralelo (lê a câmera, como e1): a mesma coluna, embaixo', M => novo(M, 'n', 'c'), (d, a) => d.n[0] == '1' && d.n != a.e1 && d.e1 == a.e1 || d.n);
+  caso2('fonte nova: na coluna das fontes, embaixo', M => M.ov.push({file: 'foto', id: 'n'}), (d, a) => d.n == '0,2' || d.n);
+  caso2('saída nova lendo o mix: na coluna das saídas', M => M.ov.push({kind: 'out', id: 'n', layers: [{from: '@m'}]}), (d, a) => d.n[0] == d.o[0] && new Set([d.n, d.o, d.p]).size == 3 || d.n);
+  caso2('apagar o efeito do meio: a coluna dele some', M => { M.ov = M.ov.filter(o => o.id != 'e2'); le(M, 'm').layers[0].from = '@e1'; }, (d, a) => d.m[0] == +a.m[0] - 1 || d.m);
+  /* os LIMITES: o que a placa recusa (e por quê), e o que aceita */
+  { const M = mesa(), {G, id} = grafo(M), E = LY.casas(G), de = i => Object.keys(E.cx).find(r => id(r) == i), ult = E.cols - 1 - E.cx[de('g1')].c, gi = E.gr.findIndex(g => g.t == 'EFEITOS A');
+    const p = (i, d, g = null) => LY.plano(E, g == null ? [de(i)] : LY.doGr(E, E.gr[g]), g, d), lim = (nome, q, quer) => novas.push({nome: 'limite: ' + nome, erro: quer(q || {}) ? null : JSON.stringify(q)});
+    lim('fonte não sai da coluna', p('c', {dc: 1}), q => q.limite && /fonte/.test(q.nao)); lim('saída não sai da coluna', p('o', {dc: -1}), q => q.limite && /saída/.test(q.nao));
+    lim('efeito não entra nas fontes', p('e1', {dc: -1}), q => q.limite && /fontes/.test(q.nao)); lim('efeito não entra nas saídas', p('g1', {dc: ult + 1}), q => q.limite && /saídas/.test(q.nao));
+    lim('abrir coluna antes das fontes', p('e1', {k: 0}), q => q.limite); lim('abrir coluna depois das saídas', p('e1', {k: E.cols}), q => q.limite);
+    lim('acima da primeira linha', p('c', {dr: -1}), q => q.nao); lim('abaixo da linha de sobra', p('v', {dr: 2}), q => q.nao); lim('a linha de sobra vale', p('v', {dr: 1}), q => q.faz);
+    lim('fonte troca com fonte', p('c', {dr: 1}), q => /^troca/.test(q.txt)); lim('ocupada troca', p('e1', {dc: 1}), q => /^troca/.test(q.txt)); lim('vazia aceita', p('f1', {dc: 1}), q => q.txt == 'casa livre');
+    lim('grupo não passa por cima de caixa', p(0, {dr: 1}, gi), q => q.nao); lim('grupo anda pra linha vazia', p(0, {dr: 2}, gi), q => q.faz); }
+  let sm = 7; const ale = n => (sm = (sm * 1103515245 + 12345) % 2147483648) % n, de1 = L => L[ale(L.length)];
+  for (let rodada = 0; rodada < 6; rodada++){ const M = mesa();
+    for (let p = 0; p < 90; p++){ const {G, id} = grafo(M), E = LY.casas(G), ids = Object.keys(E.cx), F0 = LY.arestas(G).map(f => f.de + f.para) + ''; let q = null, nome = ''; acaso.passos++;
+      const t = ale(10);
+      if (t < 6){ const gi = E.gr.length && t < 2 ? ale(E.gr.length) : null, sel = gi != null ? LY.doGr(E, E.gr[gi]) : t == 5 ? [...new Set([de1(ids), de1(ids)])] : [de1(ids)];
+        const d = ale(4) ? {dc: ale(5) - 2, dr: ale(5) - 2} : {k: ale(E.cols + 1), dr: ale(3) - 1}; nome = `mover ${sel} ${JSON.stringify(d)}${gi != null ? ' grupo' : ''}`; q = LY.plano(E, sel, gi, d); if (q.faz){ q.faz(); LY.arruma(E); acaso.moveu++; } else acaso.recusas++; grava(M, E, id); }
+      else if (t == 6){ const L = ids.filter(i => E.cx[i].z == 1); if (L.length > 1){ nome = 'agrupar'; LY.agrupa(E, [de1(L), de1(L)], 'G', 'g' + p); LY.arruma(E); acaso.grupos++; } grava(M, E, id); }
+      else { grava(M, E, id); const fx = M.ov.filter(o => !o.kind && o.file[0] == '@');
+        if (t == 7 && fx.length > 2){ const o = de1(fx); nome = 'apagar ' + o.id; M.ov = M.ov.filter(x => x != o); for (const x of M.ov){ if (x.file == '@' + o.id) x.file = o.file, x.dup = ++M.n; for (const l of x.layers || []) if (l.from == '@' + o.id) l.from = o.file; } }
+        else if (t == 8 && M.ov.length < 26){ const a = de1(M.ov.filter(o => o.kind != 'out')), n = 'n' + rodada + '_' + p; nome = `nova ${n} depois de ${a.id}`; acaso.novos++; const lay = ale(3) ? null : 1; M.ov.push(lay ? {kind: 'mix', id: n, layers: [{from: '@' + a.id}, {from: '@' + de1(M.ov.filter(o => o.kind != 'out' && o != a) ).id}]} : {file: '@' + a.id, dup: ++M.n, id: n}); if (ale(2)) for (const x of M.ov) if (x.id != n) for (const l of x.layers || []) if (l.from == '@' + a.id){ l.from = '@' + n; break; } }
+        else { const m = de1(M.ov.filter(o => o.kind)); nome = 'religar ' + m.id; m.layers = [{from: '@' + de1(M.ov.filter(o => o.kind != 'out' && o != m)).id}, ...(m.kind == 'mix' ? m.layers.slice(1) : [])]; } }
+      const B = grafo(M), L = LY.monta(B.G, V0), ruim = L ? confere(B.G, L) : ['não montou']; if (t < 7 && LY.arestas(B.G).map(f => f.de + f.para) + '' != F0) ruim.push('mover mudou os fios');
+      if (ruim.length && acaso.erros.length < 6) acaso.erros.push(`rodada ${rodada}, passo ${p} (${nome}): ${ruim.slice(0, 3).join(' | ')}`); } } }
 /* 5. (revisão, A1) o PLUGUE do movimento ocupa o vão antes da caixa: com 0, 1, 2 e todos os efeitos com movimento, nenhum fio passa por dentro de
    caixa nem fica sem caminho. Em cada mesa daqui (a fixa dos gestos, faixas longas com pulos, o clicável e as cenas de verdade). */
 const plugues = [];
@@ -247,14 +252,13 @@ const plugues = [];
     const ids = Object.keys(G0.nos).filter(r => (G0.nos[r].cs || []).length), conj = [[], ...ids.map(r => [r])];
     for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) conj.push([ids[i], ids[j]]);
     conj.push(ids);
-    const r = {nome, conj: 0, com: {}, ex: [], cruza: 0, W: [0, 0]};
+    const r = {nome, conj: 0, com: {}, ex: [], W: [0, 0]};
     for (const cj of conj){ const G = JSON.parse(JSON.stringify(G0)); for (const id of cj) for (const k of G.nos[id].cs) Object.assign(k, PLUG);
-      const L = LY.monta(G, {foco: null, livre: true, nCenas: 8}), n = cj.length > 2 ? 'todos' : cj.length, ruim = confere(G, L); r.conj++;
-      if (cj.length == 0) r.W[0] = L.W; if (cj.length == ids.length) r.W[1] = L.W;
-      if (LY.cruzes(L.fios).length) r.cruza++;
+      const L = LY.monta(G, V0), n = cj.length > 2 ? 'todos' : cj.length, ruim = L ? confere(G, L) : []; r.conj++;
+      if (cj.length == 0) r.W[0] = L ? L.W : 0; if (cj.length == ids.length) r.W[1] = L ? L.W : 0;
       if (ruim.length){ r.com[n] = (r.com[n] || 0) + 1; if (r.ex.length < 4) r.ex.push(`[${cj}] ` + ruim.slice(0, 3).join(' | ')); } }
     plugues.push(r); } }
-process.stdout.write(JSON.stringify({volta, resultados, casos, movidos, plugues}));
+process.stdout.write(JSON.stringify({volta, resultados, casos, novas, acaso, plugues}));
 """
 
 
@@ -280,39 +284,32 @@ def main():
         if x['erro']:
             falhas.append(f"caso {x['nome']}: {x['erro'][:400]}")
     print(f"  {len(r['casos'])} casos raros do formato de verdade: {sum(not x['erro'] for x in r['casos'])} ok")
-    for x in r['movidos']:
+    for x in r['novas']:
         if x['erro']:
-            falhas.append(f"caixa movida ({x['nome']}): {x['erro'][:500]}")
-    print(f"  {len(r['movidos'])} mapas com caixa movida (rodada 6b): {sum(not x['erro'] for x in r['movidos'])} ok")
+            falhas.append(f"caixa nova ({x['nome']}): {x['erro'][:500]}")
+    print(f"  {len(r['novas'])} lugares de caixa nova: {sum(not x['erro'] for x in r['novas'])} ok")
+    a = r['acaso']
+    print(f"  {a['passos']} mudanças ao acaso ({a['moveu']} moveram, {a['recusas']} recusadas, {a['novos']} caixas novas, {a['grupos']} grupos)")
+    falhas += ['ao acaso: ' + e for e in a['erros']]
+    if min(a['moveu'], a['recusas'], a['novos'], a['grupos']) < 20:
+        falhas.append(f'as mudanças ao acaso quase não testaram: {a}')
     for x in r['plugues']:
-        print(f"  movimento em 0, 1, 2 e todos os efeitos · {x['nome']}: {x['conj']} mapas, com problema: {x['com'] or 0}, fio cruzando: {x['cruza']}, largura {x['W'][0]:.0f} → {x['W'][1]:.0f}")
+        print(f"  movimento em 0, 1, 2 e todos os efeitos · {x['nome']}: {x['conj']} mapas, com problema: {sum(x['com'].values())}, largura {x['W'][0]:.0f} → {x['W'][1]:.0f}")
         if x['com']:
-            falhas.append(f"plugue ({x['nome']}): {sum(x['com'].values())} de {x['conj']} mapas com fio por dentro de caixa ou sem caminho:\n  " + '\n  '.join(x['ex']))
-    cruza_reais = 0
+            falhas.append(f"movimento ({x['nome']}): {sum(x['com'].values())} de {x['conj']} mapas com problema:\n  " + '\n  '.join(x['ex']))
     for x in r['resultados']:
-        cab = f"{x['nome']}: {x['vistas']} vistas, layout {x['msMed']:.1f} ms (pior {x['msMax']:.0f}), fio cruzando: {x['cruza']['solto']}"
+        cab = f"{x['nome']}: {x['ms']:.1f} ms, {x.get('fios', 0)} trilhas ({x.get('H', 0)} pelo corredor), molduras: {', '.join(x.get('grupos') or []) or 'nenhuma'}"
         if 'caixas' in x:
             cab += f" · {x['caixas']} caixas, {x['faixas']} faixas, {x['soltos']} soltos"
         print(' ', cab)
-        if x.get('cruzaEx'):
-            print('     cruzam:', x['cruzaEx'])
         if x['naoMonta']:
-            falhas.append(f"{x['nome']}: {len(x['naoMonta'])} vistas não montam: {x['naoMonta'][:6]}")
+            falhas.append(f"{x['nome']}: não monta")
         if x['ruim']:
             falhas.append(f"{x['nome']}: {len(x['ruim'])} problemas:\n  " + '\n  '.join(x['ruim'][:12]))
         for q in x.get('perdidos') or []:
             falhas.append(f"{x['nome']}: {q}")
-        if x.get('clicavel'):
-            if x['cruza']['solto']:
-                falhas.append(f"{x['nome']}: {x['cruza']['solto']} vistas com fio cruzando (o clicável: 0)")
-        else:
-            cruza_reais += x['cruza']['solto']
-        if x['msMax'] > 250:
-            falhas.append(f"{x['nome']}: o layout levou {x['msMax']:.0f} ms numa vista (o clicável: pior 57 ms)")
-    if cruza_reais > CRUZA_REAIS:
-        falhas.append(f'cenas de verdade: {cruza_reais} vistas com fio cruzando (trava: {CRUZA_REAIS})')
-    elif cruza_reais < CRUZA_REAIS:
-        print(f'  melhorou: {cruza_reais} vistas com fio cruzando nas cenas de verdade (trava {CRUZA_REAIS}): baixe o CRUZA_REAIS')
+        if x['ms'] > 60:
+            falhas.append(f"{x['nome']}: a placa levou {x['ms']:.0f} ms (a cada mudança de forma)")
     if falhas:
         print('\n'.join('FALHA ' + f for f in falhas))
         return 1

@@ -1722,3 +1722,47 @@ caixa livre + soltar no fio (6b), toda caixa com as linhas com barra, cabeçalho
   acende. No mixer soma uma entrada; na saída e no efeito troca o que chega; fonte não recebe; `Esc` desiste. Revê a decisão da rodada 5 ("o cabo virou a lente"): a lente fica.
 - **Mixer**: "+ entrada ▾" embaixo da caixa (vazio: "+ escolher imagem ▾"); o nome de uma entrada abre a lista dela. Mixer criado pelo `Ctrl+K` já pergunta o que entra.
 - **Saída**: "← A3 Contornar ▾" embaixo da caixa diz quem está no ar e troca; a lista ganhou fonte nova. Teste `t6_ligar_na_caixa`.
+
+## 2026-12-27 — a PLACA: casas, trilhas, pinos e a faixa dos ativadores (desenhos e protótipos em `design/regra-desenho/`)
+- Pedidos dele: "blocos limitados para onde eu posso arrastar… ordenado para ser teclado oriented", "caminhos de circuitos" no lugar dos cabos, grupos "dos dois jeitos",
+  "faixa sempre à vista". Escolheu no `placa.html`: formato **ilha** e coluna/linha vazia **some sozinha**. Substitui a caixa livre (`mp`, rodada 6b), as setas e o `+` da borda.
+- **CASA** = `cs: [coluna, linha]` ao lado do `xy` (no átomo; fonte, mix e saída = na fileira). Cena em que ninguém mexeu não tem `cs`: o mapa calcula (uma linha por faixa) e nasce
+  com as molduras dos níveis de antes. Só mudar caixas ou ligações grava, e grava a casa de TODAS (`MAPAV.fixa`, dentro do `mesaEnvia`); um knob não grava. O `mp` velho é ignorado.
+- **GRUPO** = um retângulo de casas, `lastBindings['~grp'].shaders` (`file:'grupo'`, `cs` de 4, `nome`): quem está dentro é dele, não há lista de membros. O motor ignora.
+- **Mover**: fonte só na 1ª coluna, saída só na última, o resto no meio. Ocupada = trocam; corredor = abre coluna; não cabe = volta e diz o motivo. Ligação nenhuma muda.
+  Caixa LIGADA solta em cima de uma trilha só muda de casa: pra entrar, sacudir antes (ou `I`). Antes entrava sempre; agora toda casa tem trilha por perto.
+- **Trilha** = só nos corredores, quina de 45°, uma por origem; bolinha = divide, corte = cruza. Nunca por cima de caixa (`tests/mapa_layout.py`: 540 mudanças sorteadas).
+- **Foco**: o caminho dele aceso e o resto apagado, menos as miniaturas, que seguem com a cor certa.
+- **Faixa** no lugar do Q: 40 px, por tipo; o fio do ativador só aparece no foco.
+- **Teclado** = primeiro caminho: `S`/`E`/`I` + letra, `D` solta da corrente (`E` + `Del` tira só a trilha), `G` grupo, `Alt+setas` muda de casa, `1`–`9` coluna. 1–5 deixaram de ser NÍVEL.
+- Clique numa caixa não rola o mapa (o 2º clique caía em outra). Prévias: só das caixas à vista, em rodízio acima de 25 (antes as últimas ficavam pretas).
+- Dois defeitos achados no caminho: (1) o SSE trocava `lastOverlays` no meio de um arrasto (`okOv` não olhava o `activeDrag`, só o `okB`) e o gesto ligava objetos velhos: a ligação
+  sumia com o PC carregado; (2) ao abrir, a 1ª pintura vem com as fileiras sem os efeitos: enquanto `meia()`, o mapa não guarda lugar de caixa.
+- Testes: `t6_placa_casas`, `_abrir`, `_trilhas`, `_grupos`, `_faixa`.
+
+## 2026-12-27 (noite) — a FAIXA armada (A) com a BANCADA dentro (C)
+- Pedido dele sobre as 3 direções de `design/regra-desenho/faixa.html`: "A é muito boa", "C dentro é boa, não se esqueça das configs de ADSR". A B (pauta) ficou no `BACKLOG.md`.
+- **Faixa** = 48 px (era 40). Em uso: nome + o que o move (kick, 1 comp) + quantos controles, a onda viva de 2 s e, onde dá, o **▶**. Parado: só o contorno do nome.
+- **Clique** = foco; **de novo = NA MÃO** (antes fechava): arrastar num controle liga, de onde até onde; clique simples = a faixa padrão. Segue na mão até `Esc`. É o mesmo estado do `S`.
+- **Bancada** (`Z` ou `▴`) no lugar da lente do bloco: em cima da faixa, sem véu, 166 px; a vista do mapa encolhe. `← →` troca de ativador, clicar numa caixa volta pro mapa. 2 cliques no chip deixou de abrir.
+- **ADSR no envelope de evento**: `env.k` = assenta (batidas), `env.s` = nível (0..1), `env.h` (segura) passa a ficar nesse nível. Sem os campos = a conta de antes
+  (`dash_data.env` = `envJs`). O botão e o ADSR no fio seguem com os 4 deles, em ms. Puxar um ponto da curva = mexer nos mesmos números, num passo.
+- **▶** (e o `B`): evento = `/grid` `op: ev` (bate em tudo que ouve ele, também com "sem som: relógio"); envelope = `/btn` (dispara só ele); botão = enquanto segura. Envelope com
+  frequência não tem ▶ (já repete sozinho). O motor precisa ser reaberto pra ▶ do envelope, assenta e nível.
+- Teste `t6_faixa_bancada`.
+
+## 2026-12-27 (madrugada) — Del apaga, o cabo se escolhe e tem cor, grupo num passo, clique que não estraga
+- Pedido dele, usando: "delete não funciona, quero que seja fácil adicionar grupos como de mix; os arrasta e solta parece meio bugado sobre clicar nas coisas, quero que seja
+  possível selecionar o cabo e quero cores diferentes nos cabos".
+- **Del = apaga o que está escolhido** (cabo, caixas, ativador; grupo = só a moldura). **Shift+Del = solta o movimento.** Trocaram de lugar: o Del só soltava movimento, desde a
+  rodada 4 (revê ela). Na lente e na bancada segue como era: ali o escolhido é a LINHA (Del solta ela; Shift+Del apaga o dono).
+- **O que estava errado nos cliques**: (1) clicar numa barra só pra escolher a caixa mudava o valor → agora o clique escolhe, arrastar muda, e no controle já escolhido o clique põe o
+  valor ali; (2) com a bancada aberta nenhuma caixa arrastava; (3) só o título e a imagem serviam de alça → a caixa inteira (numa barra: vertical move, de lado muda o valor);
+  (4) mover uma caixa, ou clicar num controle dela, deixava o ativador escolhido e a tecla seguinte ia pra ele; (5) o efeito novo no meio de um cabo nascia na casa e no grupo da
+  caixa seguinte (`temCs`: cena com casas gravadas não mistura com o `CEL`).
+- **Cor do cabo = de qual caixa a imagem sai** (`CORES`, 8 tons: longe do laranja da escolha e do vermelho de tirar, calculados pra se distinguirem também com daltonismo). Quem chega na
+  mesma caixa nunca repete a cor, enquanto houver tom livre. O pino e o nome da entrada no mixer têm a cor do cabo. Automática: não se escolhe nem se grava.
+- **Cabo escolhido** (`selF`): clique ou `T`; `+ efeito` (Enter) entra só NELE; `× tirar` (Del); arrastar leva a ponta mais perto.
+- **Grupo num passo**: + MIX, + EFEITOS (ou `A`), o + da casa vazia, o + do título. Depois da caixa em foco, já ligado; se quem lê ela está no mesmo grupo, o grupo se divide e o novo
+  fica no meio (`casaPra`).
+- Testes: `t6_cabo_escolhe`, `t6_clique_e_arrasto`, `t6_grupo_novo`.
