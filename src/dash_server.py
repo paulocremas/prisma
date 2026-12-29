@@ -1579,6 +1579,11 @@ def _cs(v, n=2):
     return list(v) if n == 2 or min(v[2:]) > 0 else None
 
 
+def _lt(v):
+    """(29/12/2026) a LETRA da faixa de uma caixa do mapa (A, B… AA), gravada pra nao mudar com a ordem do mixer | None"""
+    return v if isinstance(v, str) and 0 < len(v) <= 3 and v.isascii() and v.isalpha() and v.isupper() else None
+
+
 def _norm_overlays(items, dedupe=True):
     """dedupe=False na pilha de shaders: o mesmo .frag pode entrar 2x na mesma fonte (cada entrada
     com as suas forcas em 'fx')."""
@@ -1665,6 +1670,8 @@ def _norm_overlays(items, dedupe=True):
         grupo = it.get('file') == 'grupo'   # MOLDURA da placa (pilha GRP_KEY): o nome e as casas; o native ignora
         if (cs := _cs(it.get('cs'), 4 if grupo else 2)):   # a CASA no mapa; ausente = o lugar automatico; o native ignora
             o['cs'] = cs
+        if lt := _lt(it.get('lt')):
+            o['lt'] = lt
         if grupo and isinstance(it.get('nome'), str) and it['nome'].strip():
             o['nome'] = it['nome'].strip()[:32]
         ac = {k: v for k, v in (it.get('acao') or {}).items() if isinstance(it.get('acao'), dict) and _acao_verb(k) and _ev_ok(v)
@@ -1744,6 +1751,8 @@ def _norm_node(it):
         pass
     if (cs := _cs(it.get('cs'))):   # a casa no mapa (= a das fileiras)
         o['cs'] = cs
+    if lt := _lt(it.get('lt')):
+        o['lt'] = lt
     if it.get('fold'):
         o['fold'] = 1
     if it['kind'] == 'mix' and isinstance(it.get('jacks'), int) and 2 <= it['jacks'] <= 16:   # MARCA de mixer (entradas por `slot`); o numero nao limita nada (12-25)
@@ -4739,12 +4748,13 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     am = _norm_mod1({'b': [], 'modo': 'adsr', 'adsr': {'a': 3, 's': 0.5}, 'ent': 'v2', 'id': 'v3', 'lo': 0.1})
     assert am == {'b': [], 'lo': 0.1, 'modo': 'adsr', 'adsr': {'a': 1.0, 'd': 0.3, 's': 0.5, 'r': 0.4}, 'ent': 'v2', 'id': 'v3'}, am   # ADSR no fio
     assert _norm_mod1({'b': [], 'modo': 'adsr', 'ent': 'x y'}) == {'b': [], 'modo': 'adsr', 'adsr': dict(dash_data.ADSR_PADRAO)}, 'ADSR sem entrada valida: fica (sem ent)'
-    cs6 = _norm_overlays([{'file': 'a.png', 'id': 'c1', 'cs': [0, 4]}, {'file': '@c1', 'cs': [1, 2, 3]}, {'file': 'b.png', 'cs': 'x'},
+    cs6 = _norm_overlays([{'file': 'a.png', 'id': 'c1', 'cs': [0, 4], 'lt': 'B'}, {'file': '@c1', 'cs': [1, 2, 3], 'lt': 'b<'}, {'file': 'b.png', 'cs': 'x'},
                           {'kind': 'mix', 'id': 'm1', 'cs': [3, 0]}, {'kind': 'out', 'id': 'o1', 'cs': [True, 1]}, {'file': 'c.png', 'cs': [-1, 2.5]}])
     assert (cs6[0]['cs'], cs6[3]['cs']) == ([0, 4], [3, 0]) and not any('cs' in x for x in (cs6[1], cs6[2], cs6[4], cs6[5])), cs6
-    cb6 = _norm_bindings({'@c1': {'shaders': [{'file': 'blur.frag', 'id': 'a1', 'cs': [12, 34]}]},
+    assert cs6[0]['lt'] == 'B' and 'lt' not in cs6[1], cs6
+    cb6 = _norm_bindings({'@c1': {'shaders': [{'file': 'blur.frag', 'id': 'a1', 'cs': [12, 34], 'lt': 'AA'}]},
                           '~grp': {'shaders': [{'file': 'grupo', 'id': 'g1', 'nome': ' meu ', 'cs': [1, 0, 2, 1]}, {'file': 'grupo', 'id': 'g2', 'cs': [1, 0, 0, 1]}]}})
-    assert cb6['@c1']['shaders'][0]['cs'] == [12, 34], cb6   # (o atomo da pilha guarda a casa dele: vai junto nas bindings)
+    assert cb6['@c1']['shaders'][0]['cs'] == [12, 34] and cb6['@c1']['shaders'][0]['lt'] == 'AA', cb6   # (o atomo da pilha guarda a casa dele: vai junto nas bindings)
     g6 = cb6['~grp']['shaders']
     assert (g6[0]['nome'], g6[0]['cs']) == ('meu', [1, 0, 2, 1]) and 'cs' not in g6[1], g6
     v5 = _norm_overlays([{'file': 'webcam:/dev/video0', 'id': 'c1', 'xy': [12.4, '30'], 'fold': 1, 'n': 3}, {'file': '@c1', 'xy': 'x', 'n': '2'}])

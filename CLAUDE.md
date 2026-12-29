@@ -121,7 +121,7 @@ programa de VJ do usuário: fontes de imagem → módulos GLSL que respondem ao 
   `MAPAV` (desenho em Shadow DOM `#mapa`, depois do `#top`). Rodada 6a: o mapa é SOLTO (`LY.monta` com `livre`: toda caixa cheia, largura `K.WL`, nada dobra;
   o foco não move caixa) e a vista rola/arrasta/zoom (`zoom`, `poeZoom`, `mostra`, `vistaInicial` = H); a lente é modal (`.veu`). Faixas na ordem das entradas do mix.
   PLACA (27/12/2026, `DECISOES.md`): caixa = CASA `cs: [c, r]` no ÁTOMO (bindings) ou na FILEIRA (fonte/mix/saída; `lugarDe`), grupo = retângulo de casas em `~grp`; o servidor guarda (`_cs`).
-  Sem `cs` = casas automáticas; quem grava é `MAPAV.fixa` (no `mesaEnvia`, só se caixas/ligações mudaram: `pinSig`); `CEL` = as casas do último desenho (`solto()` esquece). `MAPA.LY`: `casas` →
+  Sem `cs` = casas automáticas; quem grava é `MAPAV.fixa` (no `mesaEnvia`, só se caixas/ligações mudaram: `pinSig`); `CEL` = as casas do último desenho (`solto()` esquece). LETRA da faixa = `lt`, ao lado do `cs` (`letraDe`; não muda com a ordem; `_lt` no servidor). `MAPA.LY`: `casas` →
   `placa` (trilhas nos corredores) e `plano` (o que um movimento faz: troca/abre/recusa). Gestos no `MAPAV`: `comecaMov`/`andaMov`/`soltaMov`, `sacode`, pinos `.pn` (`data-jk` sai, `data-in` entra;
   `julga` = a mesma conta pro mouse e pras letras `letras`/`mao`), chip/etiqueta (`noCt`), `laco`, `agrupa`, `empurra` (Alt+setas). Caixa ligada só entra numa trilha sacudida (`insereNoFio`).
   Del = apaga o ESCOLHIDO (cabo `selF`/`fioSel`, caixas, ativador, moldura), Shift+Del = solta o movimento (lente e bancada: Del = a linha). Cor do cabo = a caixa de onde sai (`pintaCores`/`corF`). Barra na
@@ -135,6 +135,8 @@ programa de VJ do usuário: fontes de imagem → módulos GLSL que respondem ao 
   na mão = `mao.F`: `abreAt` letras, `naMaoMouse` arrasto); teste `t6_faixa_bancada`. `L` = `itensPal('mexe')` (+ eventos, entrada do mix). Testes `t6_mapa_q_blocos`, `t6_mapa_l_eventos`.
   Lente da etapa = controles + EXTRAS (`extras(id)` → `XL`, foco.ci depois dos controles; recebe de = `saidasPara` + `plug`; entrada do mix = `entradaPal`; vídeo/fundo/fonte).
   LIGAR na caixa (12-25): o pino de saída (`data-jk`) = clique `mandaPra` (lista) | arrasto → `ligaEm` (aceita o que o `saidasPara` aceita); `data-abre` = "+ entrada" do mixer / "← …" da saída.
+  ORDEM no mixer: na TELA em cima = na frente (`u.L` virado no `topo`; `x.i` = o lugar em `layers`, que vai de trás pra frente, `slot` 0 = frente); mudar = só `moveEnt` (posições da tela;
+  Ctrl+↑↓, alça `data-al`, lista, pino); número pro usuário = `nEnt`. Teste `t6_mixer_ordem`.
   O foco acha a caixa também pela FILEIRA (`focoDe`, `foco.rid`: `renameRowKey` muda a chave). Direito = `moduleMenu` (sem `t.lente` = abre a lente pela chave); soltos religam (`religa` → `poeDepois`).
   Testes: os ajudantes do mapa em `tests/dash_gestos.py` (`KX`/`RX`/`RK`/`SRCK`/`OUTK`, `mx`/`caixa`/`foca`/`linha`/`ci_de`, `_mapa_monta`/`_mapa_aj`); `GESTOS_SLOT=k` = portas próprias.
 - **Equipamento** (gaveta `#eq`): partes = `EQ_LIN`, nomes velhos = `EQ_GROUP`, luzes = `EQ_LUZ` (lê só o stream + `telaPoll`, 5 s com a gaveta aberta:

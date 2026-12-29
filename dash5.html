@@ -3456,7 +3456,8 @@ function topoOrder(){
 // na frente; a de tras so' aparece abaixando a da frente). Saida antiga com varias entradas: as entradas vao pra um mixer na frente dela.
 // SEM LIMITE DE ENTRADAS (2026-12-25, pedido): `jacks` so' MARCA o mixer (entradas em ordem de `slot`); o numero nao vale mais nada.
 const MIX_JACKS = 8, MIX_ROW_H = 52, MIX_FOOT = 40;   // (8 = o que um PRISMA antigo aceita abrir) MIXER: linha por jack (mais comprido) + o pe' com a SAIDA embaixo a' direita
-const freeSlot = o => { let s = 0; while ((o.layers || []).some(L => L.slot === s)) s++; return s; };   // o 1o vao, ou depois da ultima
+const freeSlot = o => 1 + Math.max(-1, ...(o.layers || []).map(L => L.slot ?? -1));   // sempre ATRAS de todas (era o 1o vao: tirar a da frente e ligar outra punha a nova na frente, cobrindo tudo no telao)
+const nEnt = (o, i) => o.kind === 'mix' ? o.layers.length - i : i + 1;   // o numero da entrada i da lista, como a tela mostra: 1 = em cima = na frente (a lista vai de tras pra frente)
 function outOneInput(){
   let moved = false;
   for (const m of lastOverlays.filter(x => x.kind === 'mix' && x.jacks)){   // mixer: toda entrada num jack; a lista na ordem (de baixo = atras)
@@ -4233,7 +4234,7 @@ function dupSel(){   // Ctrl+D (o "clonar" do VCV): copia SEM FIOS do que esta' 
   const ks = msel.size ? [...msel] : [selKeyM()].filter(Boolean); if (!ks.length) return toast('nada escolhido', 'err');
   const nk = ks.map(dupNode).filter(Boolean);
   for (const k of nk){ const o = k.startsWith('ctl:') ? ctlStore().find(c => 'ctl:' + c.id === k) : rowOf(k); if (o && o.xy) o.xy = [o.xy[0] + 36, o.xy[1] + 36];
-    if (o && !k.startsWith('ctl:')){ delete o.cs; for (const x of stackOf(k)) delete x.cs; } }   // a cópia nasce sem casa no mapa (a placa acha uma)
+    if (o && !k.startsWith('ctl:')){ delete o.cs; delete o.lt; for (const x of stackOf(k)){ delete x.cs; delete x.lt; } } }   // a cópia nasce sem casa e sem letra no mapa (a placa acha uma)
   mesa('ob', { ctl: 1 });
   msel = new Set(nk.length > 1 ? nk : []);
   if (nk.length === 1){ const k = nk[0]; if (k.startsWith('ctl:')) setSel(CTL_KEY, ctlStore().findIndex(c => 'ctl:' + c.id === k), true); else setSel(k, atomNode(k) ? 0 : -1, true); }
@@ -4309,7 +4310,7 @@ function plug(ref, tgt){   // liga '@<id>' na entrada tgt = {key, port: a|b|m|L,
     else if (tgt.idx < o.layers.length) o.layers[tgt.idx].from = ref; else o.layers.push({ from: ref }); }
   sendOverlays(true); sendBindings(true); cvSig = ''; renderBoxes();
   const sk = nodeKeyOfRef(ref), late = sk && (sk === k || feeds(k, sk));
-  toast(`${sk ? nodeTitle(sk) : '?'} → ${nodeTitle(k)} · ${({ a: 'A', b: 'B', m: 'máscara', L: rowOf(k) && rowOf(k).kind === 'out' ? 'entrada' : 'entrada ' + ((tgt.idx >= 900 ? tgt.idx - 900 : tgt.idx || 0) + 1) })[tgt.port]}` + (late ? ' · LAÇO: este fio lê o quadro anterior' : ''));
+  toast(`${sk ? nodeTitle(sk) : '?'} → ${nodeTitle(k)} · ${({ a: 'A', b: 'B', m: 'máscara', L: rowOf(k) && rowOf(k).kind === 'out' ? 'entrada' : 'entrada ' + nEnt(o, (o.layers || []).findIndex(L => L.from === ref)) })[tgt.port]}` + (late ? ' · LAÇO: este fio lê o quadro anterior' : ''));
 }
 function unplug(tgt, quiet){   // tira o fio da entrada (A: fica SEM ENTRADA; camada: sai do mixer)
   const o = rowOf(tgt.key); if (!o) return;
@@ -4596,7 +4597,7 @@ function linkLayerMv(key, i, id){   // a OPACIDADE de uma entrada (camada) do mi
   const m = JSON.parse(JSON.stringify(x.m)); delete m.mais; delete m.gira; m.lo = lo; m.hi = hi;
   L.mod = Object.assign({}, L.mod, { opacity: cur ? Object.assign({}, cur, { mais: (cur.mais || []).concat([m]) }) : m });
   mesa('o', { ctl: 1, mv: 1 });
-  toast(`entrada ${i + 1} de ${mixName(o)}: a opacidade segue “${x.m.nome || 'movimento'}”`);
+  toast(`entrada ${nEnt(o, i)} de ${mixName(o)}: a opacidade segue “${x.m.nome || 'movimento'}”`);
 }
 // INVERTER O ALTERADOR (2026-11-26, pedido: "um botao no envelope pra inverter o sinal: o que sobe no kick passa a descer, com um simbolo"):
 // a faixa de/ate' de TODAS as ligacoes vira de cima pra baixo (de > ate': o motor ja' le invertido — e' o "abaixa no kick"). Nada novo no
@@ -7534,7 +7535,7 @@ return {monta, casas, placa, plano, arruma, agrupa, abreCol, arestas, doGr, grDe
    Faixa = da fonte, seguindo o 1º leitor que é efeito da faixa (os outros leitores abrem um RAMO, que começa na coluna seguinte).
    Rótulo = a letra da faixa + a coluna (A1 fonte, A2…; ramo de A2 = B3…), M/M1… mix, R1… efeito entre mix, G1… geral, S1… saída, ◌1… solto.
    Devolve {G: {faixas, nos (só a forma: nv, de, en, ref), soltos}, un: rótulo → a unidade (key, j, kind, row, it, file)}. cat(file) = família. */
-function topo(overlays, bindings, cat = () => ''){
+function topo(overlays, bindings, cat = () => '', lt = () => ''){   // lt(u) = a letra que a caixa u já tem
   const ov = (overlays || []).filter(o => o && (o.kind || o.file)), bd = bindings || {};
   const chave = o => o.kind ? '+' + o.id : o.dup ? `${o.file}#${o.dup}` : o.file;   // = chKey / dash_data.node_key
   const pilha = k => (bd[k] && bd[k].shaders) || [];
@@ -7556,7 +7557,7 @@ function topo(overlays, bindings, cat = () => ''){
   const lê = new Map(), liga = (de, para) => { if (de) (lê.get(de) || lê.set(de, []).get(de)).push(para); };
   for (const [id, u] of U){
     if (u.kind === 'atom'){ u.a = u.ant || res(u.ref); const b = (u.it.ins || [])[0]; u.b = tap(b) ? res(b) : null; liga(u.a, id); }
-    else if (u.kind !== 'src'){ u.L = (u.row.layers || []).map((L, i) => ({a: res(L.from), i, L})).filter(x => x.a); for (const x of u.L) liga(x.a, id); }
+    else if (u.kind !== 'src'){ u.L = (u.row.layers || []).map((L, i) => ({a: res(L.from), i, L})).filter(x => x.a); if (u.kind === 'mix') u.L.reverse(); for (const x of u.L) liga(x.a, id); }   // MIXER: em cima = na frente (os dados vão de trás pra frente; i = o lugar neles)
   }
   for (const o of ov) if (!o.kind){ const k = chave(o), m = ((bd[k] || {}).matte || {}).items || [], u = ultimo[k];
     if (u) U.get(u).masc = m.map(s => res((s.ins || [])[0])).filter(Boolean); }
@@ -7595,7 +7596,11 @@ function topo(overlays, bindings, cat = () => ''){
   for (const kd of ['mix', 'out']) for (const [, u] of U) if (u.kind === kd) for (const x of u.L || []) if (!ordem.has(x.a)) ordem.set(x.a, ko++);
   const chaveF = f => Math.min(...f.et.map(u => ordem.get(u) ?? 1e9));
   faixas.sort((a, b) => chaveF(a) - chaveF(b));
-  faixas.forEach((f, i) => { f.l = letra(i); f.et.forEach(u => rot.set(u, f.l + (col.get(u) + 1))); });
+  // (29/12/2026, pedido dele) a LETRA é da caixa: a faixa fica com a que as caixas dela já têm, mesmo mudando a ordem no mixer (a faixa que começa numa fonte escolhe antes: de uma
+  // corrente partida, ela segue com a letra); só a faixa nova ganha uma, a 1ª livre. Cena em que ninguém mexeu: a ordem das faixas
+  const usadas = new Set(), daFonte = f => U.get(f.et[0]).kind === 'src' ? 0 : 1; let nl = 0;
+  for (const f of [...faixas].sort((a, b) => daFonte(a) - daFonte(b))){ const l = f.et.map(u => lt(U.get(u))).find(l => l && !usadas.has(l)); if (l){ f.l = l; usadas.add(l); } }
+  faixas.forEach(f => { if (!f.l){ while (usadas.has(letra(nl))) nl++; usadas.add(f.l = letra(nl)); } f.et.forEach(u => rot.set(u, f.l + (col.get(u) + 1))); });
   const conta = {}, pre = {3: 'R', 4: 'G', 5: 'S'}, mixes = [...U].filter(([, u]) => u.kind === 'mix');
   for (const [id, u] of U){
     if (u.kind === 'mix') rot.set(id, mixes.length === 1 ? 'M' : 'M' + (conta.M = (conta.M || 0) + 1));
@@ -7678,6 +7683,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border
 .seg{grid-column:1/-1;grid-row:2;display:flex;gap:2px;height:8px;cursor:pointer}.en1{cursor:pointer}.seg i{flex:1;border:1px solid #444}.seg i.on{background:var(--c)}
 .info{position:absolute;left:6px;right:6px;font-size:11px;color:var(--dim);white-space:nowrap;display:flex;align-items:center;gap:6px}.info b{font-weight:normal;color:var(--tx)}
 .en1{position:absolute;left:6px;right:6px;display:flex;gap:6px;white-space:nowrap;align-items:center;height:17px;border-top:1px solid var(--ln2)}
+.alc{flex:none;width:20px;margin:0 -6px 0 -4px;font:14px/17px sans-serif;text-align:center;color:var(--dim);cursor:grab;touch-action:none;user-select:none}.alc:hover{color:var(--sel)}.big .alc{display:inline-block;margin:0 2px 0 0}
+.leva{z-index:8;background:#33230c!important}.antes{box-shadow:inset 0 3px var(--sel)}.depois{box-shadow:inset 0 -3px var(--sel)}
 .en1 .md{margin-left:auto;color:var(--dim);font-size:11px}.en1[data-en]:hover{background:#ffffff18}
 .info [data-abre]{flex:1;height:20px;padding:0 5px;border:1px solid #666;color:#fff;text-align:left;font-size:11px;white-space:nowrap}.info [data-abre]:hover{border-color:var(--sel);background:#ffffff18}
 .pn{position:absolute;width:26px;height:26px;padding:0;cursor:crosshair;touch-action:none;--p:var(--cf,var(--fio))}.pn svg{display:block}.pn:hover,.pn.serve{--p:var(--sel)}.pn.serve{outline:2px solid var(--sel)}.pn.al{background:var(--sel);--p:#000}
@@ -7703,7 +7710,7 @@ svg.w .pf{pointer-events:stroke;cursor:pointer;touch-action:none}svg.w .pf:hover
 .painel>h3{font-weight:normal;font-size:12px;height:22px;display:flex;align-items:center;gap:8px;padding:0 6px;background:var(--sel);color:#000;white-space:nowrap}.painel>h3 b{color:#000}
 .painel>h3 .lg{margin-left:auto}
 
-.big .r{position:relative;left:auto;right:auto;grid-template-columns:120px 1fr auto 130px;column-gap:10px;font-size:15px;row-gap:1px}
+.big .r{position:relative;left:auto;right:auto;grid-template-columns:160px 1fr auto 130px;column-gap:10px;font-size:15px;row-gap:1px}
 .big .r .n{grid-row:1}.big .r .bar,.big .r .seg{grid-column:2;grid-row:1;height:16px}.big .r .v{grid-column:3;grid-row:1;font-size:16px;min-width:44px}
 .big .r .q{grid-column:4;grid-row:1}.big .r .tg{font-size:12px;line-height:19px;padding:0 6px}
 .big .r .sb{grid-column:2/-1;grid-row:2;font-size:11px;color:var(--dim);line-height:12px;overflow:hidden}
@@ -7831,12 +7838,15 @@ svg.w .pf{pointer-events:stroke;cursor:pointer;touch-action:none}svg.w .pf:hover
   const roupa = u => { const r = roupa0(u), o = lugarDe(u); if (!o) return r; const q = ehCasa(o.cs) ? o.cs : CEL && !temCs && chavesU(u).map(k => CEL.m[k]).find(Boolean); if (q) r.casa = q; return r; };
   const grDaMesa = () => stackOf(GRP_KEY).filter(g => (g.cs || []).length === 4).map(g => ({t: g.nome || 'GRUPO', id: g.id, c: g.cs[0], r: g.cs[1], w: g.cs[2], h: g.cs[3]}));
   const meia = () => revHold.ov || revHold.b || revBase.ov == null || revBase.b == null;   // a mesa ainda não chegou inteira (abrindo, ou trocando de cena): não vale como lugar das caixas
+  const letras_ = () => Object.fromEntries(G.faixas.flatMap(f => f.etapas.map(r => [r, f.l])));   // o rótulo -> a letra da faixa
+  const letraDe = u => (lugarDe(u) || {}).lt || CEL && chavesU(u).map(k => CEL.l[k]).find(Boolean) || '';   // a LETRA (lt) mora ao lado da casa e grava junto com ela
   function guardaCel(E){ if (meia()) return; const m = {}; for (const [id, b] of Object.entries(E.cx)) for (const k of chavesU(T.un[id])) m[k] = [b.c, b.r];
-    CEL = {cena: mesaCena, m, gr: E.gr.map(g => ({...g}))}; if (pinSig == null) pinSig = estru(); }
+    const l = {}; for (const [id, x] of Object.entries(letras_())) for (const k of chavesU(T.un[id])) l[k] = x;
+    CEL = {cena: mesaCena, m, l, gr: E.gr.map(g => ({...g}))}; if (pinSig == null) pinSig = estru(); }
   const estru = () => { const n = {}; for (const [r, u] of Object.entries(T.un)) if (G.nos[r]) n[r] = chavesU(u)[0]; return JSON.stringify([Object.values(n).sort(), LY.arestas(G).map(f => `${n[f.de]}>${n[f.para]}>${f.en ?? ''}`).sort()]); };
   function poeCasas(E){   // E (as casas) → os dados; devolve o que mandar ('o' fileiras | 'b' pilhas)
-    let env = ''; const bota = (o, q, k) => { if (JSON.stringify(o.cs) !== JSON.stringify(q)){ if (q) o.cs = q; else delete o.cs; if (!env.includes(k)) env += k; } };
-    for (const [id, u] of Object.entries(T.un)){ const b = E.cx[id], o = lugarDe(u); if (o) bota(o, b ? [b.c, b.r] : undefined, u.kind === 'atom' ? 'b' : 'o'); }
+    let env = ''; const lt = letras_(), bota = (o, q, k, c = 'cs') => { if (JSON.stringify(o[c]) !== JSON.stringify(q)){ if (q) o[c] = q; else delete o[c]; if (!env.includes(k)) env += k; } };
+    for (const [id, u] of Object.entries(T.un)){ const b = E.cx[id], o = lugarDe(u); if (!o) continue; const k = u.kind === 'atom' ? 'b' : 'o'; bota(o, b ? [b.c, b.r] : undefined, k); if (lt[id]) bota(o, lt[id], k, 'lt'); }
     const novo = E.gr.map(g => ({file: 'grupo', id: g.id && !/^g\d+$/.test(g.id) ? g.id : 'g' + rid(), nome: g.t, cs: [g.c, g.r, g.w, g.h]})), ch = L => JSON.stringify(L.map(g => [g.nome, g.cs]));
     if (ch(stackOf(GRP_KEY)) !== ch(novo)){ binding(GRP_KEY, true).shaders = novo; if (!env.includes('b')) env += 'b'; }
     return env; }
@@ -7861,7 +7871,7 @@ svg.w .pf{pointer-events:stroke;cursor:pointer;touch-action:none}svg.w .pf:hover
   function dados(){
     if (activeScene !== palCena){ const ia = palCena !== null; palCena = activeScene; if (ia){ mao = null; escol.clear(); selG = null; dica(''); if (pal){ pal = null; pintaOv(); } } }   // (rodada 5) trocou a cena: a paleta aberta (o "cabo na mão" de antes) cai, não liga nada na cena nova
     midiRev = {}; const M = midiMapAll(); for (const k in M) for (const id of M[k]) if (!(id in midiRev)) midiRev[id] = k;
-    T = topo(lastOverlays, lastBindings, catOf); if (CEL && (CEL.cena !== mesaCena || meia())) solto();
+    if (CEL && (CEL.cena !== mesaCena || meia())) solto(); T = topo(lastOverlays, lastBindings, catOf, letraDe);
     temCs = Object.values(T.un).some(u => ehCasa((lugarDe(u) || {}).cs)); G = veste(T, roupa, ent); G.grupos = temCs ? grDaMesa() : CEL ? CEL.gr : [];
     ROT = {}; for (const [r, u] of Object.entries(T.un)) ROT[u.uid] = r;
     // a caixa pela chave + átomo; senão pela FILEIRA (id) + átomo: trocar a fonte e religar a entrada A mudam a chave (renameRowKey), a fileira fica
@@ -7937,10 +7947,26 @@ svg.w .pf{pointer-events:stroke;cursor:pointer;touch-action:none}svg.w .pf:hover
   function tiraFio(f){ unplug(pontaDe(f)); toast(`cabo tirado: ${f.de} → ${f.para} (Ctrl+Z volta)`); refaz(true); }
   function levaFio(f, para, i){   // a ponta que chegava em f.para passa pra outra entrada
     const p = T.un[para], d = T.un[f.de]; if (!p || !d) return;
-    if (para === f.para){ const o = rowOf(p.key), a = o && o.layers[p.L[f.en ?? 0].i], b = o && p.L[i] && o.layers[p.L[i].i]; if (!a || !b || a === b) return refaz(true);   // no mesmo mixer: as duas trocam
-      [a.from, b.from] = [b.from, a.from]; mesa('o'); return refaz(true); }
+    if (para === f.para) return moveEnt(para, f.en ?? 0, i, true) || refaz(true);   // no mesmo mixer: as duas trocam, cada uma com os ajustes dela
     const eu = lugarFixo(f.de), la = lugarFixo(para);
     umPasso(() => { unplug(pontaDe(f)); dados(); ligaEm(eu(), la(), i); }); refaz(true); }
+  // A ORDEM DAS ENTRADAS DO MIXER (27/12/2026, pedido dele): teclado, alça, lista e pino passam por aqui. p e q = os lugares NA TELA (0 = em cima = na frente). A camada anda
+  // INTEIRA (opacidade, mistura, liga/desliga, movimento; o MIDI vai pelo `from`); troca = as duas trocam, sem ela as do meio abrem espaço. O `slot` muda junto (outOneInput ordena por ele)
+  function moveEnt(id, p, q, troca){
+    dados(); const u = T.un[id], A = u && u.kind === 'mix' ? u.L : []; if (!A[p] || !A[q] || p === q) return false;
+    const V = u.row.layers, i = A[p].i, j = A[q].i, eu = A[p].L, f = fioSel(), doCabo = f && f.para === id && (A[f.en] || {}).L, doFoco = foco && foco.id === id && (A[foco.ci] || {}).L;
+    if (troca) [V[i], V[j]] = [V[j], V[i]]; else V.splice(j, 0, V.splice(i, 1)[0]);
+    if (u.row.jacks) V.forEach((x, k) => { x.slot = V.length - 1 - k; });
+    mesa('o'); dados(); const B = T.un[id].L, onde = x => B.findIndex(b => b.L === x), n = onde(eu);   // (o foco e o cabo escolhido seguem a entrada deles)
+    if (doFoco) foco.ci = onde(doFoco); if (doCabo) selF.en = onde(doCabo);
+    refaz(true); if (doCabo) escolheF(fioSel());
+    toast(`${nomeR(ROT[B[n].a])}: ${n + 1}ª de ${B.length}${n == 0 ? ', na frente de todas' : n == B.length - 1 ? ', atrás de todas' : ''} (Ctrl+Z volta)`); return true; }
+  function ordemTecla(d){   // Ctrl+↑↓ (d = -1 | 1): a entrada em foco, ou a do cabo escolhido
+    const f = fioSel(), [id, p] = f ? [f.para, f.en ?? 0] : foco ? [foco.id, foco.ci] : [], u = !noQ() && T && T.un[id];
+    if (!u || u.kind !== 'mix' || !u.L[p]) return toast('Ctrl+↑↓ muda a ordem no mixer: escolha uma entrada dele');
+    if (!u.L[p + d]) return toast(u.L.length < 2 ? 'este mixer só tem uma entrada' : d < 0 ? 'já é a da frente' : 'já é a de trás');
+    moveEnt(id, p, p + d); }
+  const alcaH = (id, p) => T.un[id].kind === 'mix' && T.un[id].L.length > 1 ? `<i class="alc" data-al="${id}|${p}" title="arraste pra mudar a ordem (Ctrl+↑↓): em cima = na frente">⠿</i>` : '';
   function mandaPra(id){
     const u = T.un[id]; if (!u) return; focaEm(id); const eu = lugarFixo(id), dep = {mix: 0, out: 1, atom: 2};
     const vai = Object.entries(T.un).filter(([r, p]) => r !== id && G.nos[r] && p.kind in dep && !(p.kind === 'atom' && (p.ant || !isTapKey(p.row.file)))).sort((a, b) => dep[a[1].kind] - dep[b[1].kind] || a[0].localeCompare(b[0]));
@@ -7955,8 +7981,9 @@ svg.w .pf{pointer-events:stroke;cursor:pointer;touch-action:none}svg.w .pf:hover
   function entradaPal(id, ci){   // Enter (ou um botão) na ENTRADA de um mix/saída: liga/desliga, a mistura, de onde vem, tirar
     const k = todos(G.nos[id] || {})[ci], E = k && k._o.ent, u = T.un[id]; if (!E || !u) return;
     const Ls = () => (rowOf(E.key) || {}).layers || [], cur = () => Ls().find(L => L.from === E.from), idx = () => Ls().findIndex(L => L.from === E.from), x0 = cur() || {};
-    const de = (u.L || []).find(x => x.L && x.L.from === E.from);
+    const de = (u.L || []).find(x => x.L && x.L.from === E.from), pE = (u.L || []).indexOf(de);
     const antes = [{tp: 'entrada', t: x0.off ? 'ligar esta entrada' : 'desligar esta entrada', k: '0', run: () => { toggleLayer(E.key, E.from); refaz(true); }},
+      ...(u.kind === 'mix' ? [[-1, 'trazer pra frente', 'Ctrl+↑'], [1, 'mandar pra trás', 'Ctrl+↓']] : []).filter(([d]) => u.L[pE + d]).map(([d, t, k]) => ({tp: 'ordem', t, k, run: () => moveEnt(id, pE, pE + d)})),
       ...LAYER_BLENDS.map(([v, t]) => ({tp: 'mistura', t, k: (x0.blend || 'normal') === v ? 'agora' : '', run: () => { const x = cur(); if (!x) return; if (v === 'normal') delete x.blend; else x.blend = v; mesa('o'); refaz(true); }}))];
     abreRecebe(id, `entrada ← ${de ? ROT[de.a] || '?' : '?'}`, de && de.a, ref => plug(ref, {key: E.key, port: 'L', idx: idx()}), antes,
       [{tp: 'entrada', t: u.kind === 'out' ? 'tirar a entrada (a saída fica sem imagem)' : 'tirar esta entrada do mix', k: '', run: () => { const i = idx(); if (i >= 0) unplug({key: E.key, port: 'L', idx: i}); refaz(true); }}]); }
@@ -8120,7 +8147,7 @@ svg.w .pf{pointer-events:stroke;cursor:pointer;touch-action:none}svg.w .pf:hover
   function faixaLinha(cid, u, i, pre){
     const a = BQ.flatMap(b => b.alvos).find(x => x.k && x.k._o.md() === mvUseMod(u)), no = a && G.nos[a.id];
     const s = u.layer == null ? stackOf(u.key)[u.j ?? 0] : null;
-    const nome = (pre || '') + (no ? `${a.id} ${no.nm} › ${a.k.n}` : u.layer != null ? `entrada ${u.layer + 1} de ${mixShow(rowOf(u.row) || {})}` : `${knobLabel(u.n)} de ${fxName((s || {}).file || '')} (dobrado)`);
+    const nome = (pre || '') + (no ? `${a.id} ${no.nm} › ${a.k.n}` : u.layer != null ? (o => o ? `entrada ${nEnt(o, u.layer)} de ${mixShow(o)}` : 'entrada')(rowOf(u.row)) : `${knobLabel(u.n)} de ${fxName((s || {}).file || '')} (dobrado)`);
     return {t: 'faixa', n: nome, u, cid, i, alvo: a ? {id: a.id, ci: a.ci} : null, io: u.layer != null ? IO_OVL : KNOB_BIND, volta: useVolta(u),
       get: () => mvUseLoHi(u), set: (lo, hi) => faixaPoe(u, lo, hi), md: () => mvUseMod(u)};
   }
@@ -8246,7 +8273,7 @@ svg.w .pf{pointer-events:stroke;cursor:pointer;touch-action:none}svg.w .pf:hover
     s += `<div class="th" data-pv="${esc(pvKey(id))}" style="top:${g.th.y}px;height:${g.th.h}px"></div>`;
     g.rows.forEach(r => { s += rowH(id, r.i, cs[r.i], {y: r.y, h: r.h, cf: fci == r.i, nb: nbDe(r.i)}); });
     g.ens.forEach(e => { const en = no.en[e.i], ci = cs.length + e.i;
-      s += `<div class="en1" data-en="${id}|${ci}" title="clique: de onde vem, a mistura, desligar, tirar" style="top:${e.y}px"><b ${(e.de || en.de) in COR ? `style="color:${corF(e.de || en.de)}"` : ''}>${esc(en.nm)}</b><span>${esc(corta((G.nos[e.de || en.de] || {}).nm || '', Math.max(0, Math.floor((b.w - 26 - 7.3 * en.nm.length - 6.7 * (en.md.length + 2)) / 7.3))))}</span><span class="md">${esc(en.md)} ▾</span></div>`;
+      s += `<div class="en1" data-en="${id}|${ci}" title="clique: de onde vem, a mistura, desligar, tirar" style="top:${e.y}px">${alcaH(id, e.i)}<b ${(e.de || en.de) in COR ? `style="color:${corF(e.de || en.de)}"` : ''}>${esc(en.nm)}</b><span>${esc(corta((G.nos[e.de || en.de] || {}).nm || '', Math.max(0, Math.floor((b.w - 26 - (no.en.length > 1 ? 20 : 0) - 7.3 * en.nm.length - 6.7 * (en.md.length + 2)) / 7.3))))}</span><span class="md">${esc(en.md)} ▾</span></div>`;
       s += rowH(id, ci, en.c, {y: e.y + LY.K.L1, h: e.h - LY.K.L1, cf: fci == ci, nb: nbDe(ci)}); });
     g.inf.forEach((r, i) => { s += `<div class="info ${fc && no.nv != 5 && no.en && fci == cs.length + no.en.length ? 'cf' : ''}" style="top:${r.y}px;height:${r.h}px">${no.inf[i]}</div>`; });
     const pn = (attr, x, y, sai_, ch, t, cor) => `<button class="pn ${sai_ ? 'sai' : 'ent'}" ${attr} tabindex="-1" style="${cor ? `--cf:${cor};` : ''}left:${x - 14}px;top:${y - 14}px" title="${t}" aria-label="${t}">${ilha(sai_, ch)}</button>`;
@@ -8295,7 +8322,7 @@ svg.w .pf{pointer-events:stroke;cursor:pointer;touch-action:none}svg.w .pf:hover
       return `<button data-ea="olho" class="${L0.off ? '' : 'on'}" title="liga e desliga esta entrada (0)">${L0.off ? 'desligada' : 'ligada'}</button><button data-ea="mist" title="como junta com as outras (Enter)">mistura: ${esc(bl)} ▾</button><button data-ea="de" title="de onde vem (Enter)">recebe de ▾</button>${esc(k.q == 'mao' ? '' : sub(k))}`; };
     const linha = (k, ci, nome) => { const v = vivo(k), E = k._o.ent;
       if (E){ const d = (T.un[id].L || []).find(x => x.L && x.L.from === E.from); nome = '← ' + (d ? nomeR(ROT[d.a]) : '?'); }
-      return `<div class="r ${k.q} ${foco.ci == ci ? 'cf' : ''}" data-k="${id}|${ci}" style="height:${rb}px"><span class="n">${esc(nome || k.n)}</span>${k.os ? `<span class="os">${k.os.map((o, i) => `<span class="${i == v ? 'on' : ''}" data-op="${i}">${esc(o)}</span>`).join('')}</span>` : `${barH(k, v)}<span class="v">${esc(valTxt(k, v))}</span>`}<span class="q">${tagH(k, 1)}</span><span class="sb">${E ? entSb(k) : esc(sub(k))}</span></div>`; };
+      return `<div class="r ${k.q} ${foco.ci == ci ? 'cf' : ''}" data-k="${id}|${ci}" style="height:${rb}px"><span class="n">${E ? alcaH(id, ci) : ''}${esc(nome || k.n)}</span>${k.os ? `<span class="os">${k.os.map((o, i) => `<span class="${i == v ? 'on' : ''}" data-op="${i}">${esc(o)}</span>`).join('')}</span>` : `${barH(k, v)}<span class="v">${esc(valTxt(k, v))}</span>`}<span class="q">${tagH(k, 1)}</span><span class="sb">${E ? entSb(k) : esc(sub(k))}</span></div>`; };
     const linhaX = (x, i) => { const ci = cs.length + i; let mid = '', v = '', lx = '';
       if (x.t == 'lista') mid = '<span class="ls" data-xl="1"></span>';
       else if (x.t == 'esc') mid = `<span class="os">${x.os.map((o, j) => `<span data-xo="${j}">${esc(o)}</span>`).join('')}</span>`;
@@ -8730,9 +8757,9 @@ svg.w .pf{pointer-events:stroke;cursor:pointer;touch-action:none}svg.w .pf:hover
       if (id === de) return {txt: 'nela mesma não liga'};
       if (m.l == 'ent' && !aceita(de, id) && aceita(id, m.id)) return m.pego.de === id ? {txt: 'no mesmo lugar: nada muda'} : {txt: `${nomeC(id)} → ${nomeC(m.id)} (sai ${nomeC(m.pego.de)})`, id, sai: 1, faz: () => ligaEm(id, m.id, m.i)};
       if (!aceita(de, id)) return {txt: 'aqui não entra imagem'};
-      const f = fioEm(id, i); if (f && f === m.pego) return {txt: 'no mesmo lugar: nada muda'};
+      const f = fioEm(id, i); if (m.pego && m.pego.para === id && (!f || f === m.pego)) return {txt: 'no mesmo lugar: nada muda'};
       if (!(m.pego && m.pego.para === id) && jaChega(T.un[de], T.un[id])) return {txt: `${nomeC(de)} já entra em ${nomeC(id)}`};
-      return {txt: `${nomeC(de)} → ${nomeC(id)}${f ? m.pego && f.para === m.id ? ' (as duas trocam)' : ` (sai ${nomeC(f.de)})` : T.un[id].kind === 'mix' ? ' (mais uma entrada)' : ''}`, id, i, faz: () => m.pego ? levaFio(m.pego, id, i) : ligaEm(de, id, i)}; }
+      return {txt: `${nomeC(de)} → ${nomeC(id)}${f ? m.pego && f.para === m.id ? ' (as duas trocam, com os ajustes)' : ` (sai ${nomeC(f.de)})` : T.un[id].kind === 'mix' ? ' (mais uma entrada)' : ''}`, id, i, faz: () => m.pego ? levaFio(m.pego, id, i) : ligaEm(de, id, i)}; }
     if (id === m.id) return {txt: 'nela mesma não liga'}; if (!aceita(id, m.id)) return {txt: 'desta caixa não sai imagem pra cá'};
     return {txt: `${nomeC(id)} → ${nomeC(m.id)}`, id, sai: 1, faz: () => ligaEm(id, m.id, m.i)}; }
   function dica(t, cls, q){ DICA.hidden = !t; if (!t) return; DICA.textContent = t; DICA.className = cls || ''; const W_ = host.clientWidth;
@@ -8763,6 +8790,24 @@ svg.w .pf{pointer-events:stroke;cursor:pointer;touch-action:none}svg.w .pf:hover
       MAIN.querySelector('svg.w2').innerHTML = (d => tr(d, 'var(--bg)', 8) + `<path class="puxa" d="${d}" fill="none" stroke="var(--${al.tira ? 'mal' : 'sel'})" stroke-width="3.5"/>`)(daqui ? ponte(daqui, ate, 24) : ponte(ate, pEnt(id, i), 24));
       dica(al.txt, al.tira ? 'tira' : al.faz ? 'sim' : '', naHost(ev)); };
     const fim = seguir(mv, ev => { if (!vai) return; acabaPuxa(); if (ev.type === 'pointerup' && al && al.faz){ dados(); al.faz(); } else if (ev.type === 'pointerup') toast(sai ? 'solte em cima de um efeito, de um mixer ou da saída · clique no pino abre a lista' : 'solte em cima da caixa de onde a imagem vem'); refaz(true); });
+  });
+  // ── ARRASTAR UMA ENTRADA DO MIXER pela alça ⠿ (na caixa e na lente; o jeito das cenas, scDragStart): 8 px antes é clique, passou da metade da vizinha já troca, Esc desiste
+  sh.addEventListener('pointerdown', e => {
+    const al = e.button === 0 && !MIDI.learn && !mov && !puxa && !mao && L && e.target.closest('[data-al]'); if (!al) return; e.preventDefault();
+    const [id, p0] = al.dataset.al.split('|'), p = +p0, U = T.un[id].L, de = U[p].L.from, nm = nomeR(ROT[U[p].a]), raiz = al.closest('.le, .bx'), naLente = raiz.matches('.le'), rolo = naLente ? raiz.querySelector('.big') : MAIN.querySelector('.rola');
+    const pecas = k => [...raiz.querySelectorAll(`[data-en="${id}|${k}"], [data-k="${id}|${k}"]`)], x0 = e.clientX, y0 = e.clientY, s0 = rolo.scrollTop; let vai = false, q = p;
+    const mv = ev => {
+      if (!vai){ if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < ARRASTO_PX) return;
+        vai = true; segura = {moveu: true}; activeDrag = 'mapa'; puxa = {solta: () => fim({type: 'pointercancel'})}; try { al.setPointerCapture(e.pointerId); } catch (_){} pecas(p).forEach(x => x.classList.add('leva')); }
+      const rc = rolo.getBoundingClientRect(); if (ev.clientY < rc.top + 28) rolo.scrollTop -= 14; else if (ev.clientY > rc.bottom - 28) rolo.scrollTop += 14;
+      pecas(p).forEach(x => { x.style.transform = `translateY(${(ev.clientY - y0 + rolo.scrollTop - s0) / (naLente ? 1 : zoom)}px)`; });
+      const lim = k => { const V = pecas(k); return [V[0].getBoundingClientRect().top, V[V.length - 1].getBoundingClientRect().bottom]; }, [cima, baixo] = lim(p);
+      q = U.filter((_, k) => { const [a, b] = lim(k), m = (a + b) / 2; return k !== p && (k < p ? m < cima : m < baixo); }).length;   // (a beirada que vai na frente passou do meio da vizinha = meia linha de arrasto, pra cima ou pra baixo)
+      raiz.querySelectorAll('.antes, .depois').forEach(x => x.classList.remove('antes', 'depois')); if (q < p) pecas(q)[0].classList.add('antes'); else if (q > p) pecas(q).pop().classList.add('depois');
+      const rz = raiz.getBoundingClientRect(), ho = host.getBoundingClientRect(); dica(q === p ? 'no mesmo lugar: nada muda' : `${nm}: ${q + 1}ª de ${U.length}${q == 0 ? ', na frente de todas' : q == U.length - 1 ? ', atrás de todas' : ''}`, q === p ? '' : 'sim', [rz.left - ho.left - 20, rz.top - ho.top + 66]); };   // (o aviso fica em cima da imagem: ao lado do mouse tapava as entradas)
+    const fim = seguir(mv, ev => { if (!vai) return; acabaPuxa(); if (ev.type !== 'pointerup' || q === p) return refaz(true);
+      dados(); if ((((T.un[id] || {}).L || [])[p] || {L: {}}).L.from !== de) return toast('a mesa mudou: tente de novo'), refaz(true);
+      if (noQ()) painel = null; escol.clear(); selG = null; foco = focoDe(id, p); moveEnt(id, p, q); });   // (quem andou é quem fica escolhido)
   });
   // ── ARRASTAR UM ATIVADOR: o chip da faixa até um controle liga; a etiqueta de um controle até outro muda de lugar, fora = solta
   const fonteDe = b => !b ? null : b.tipo == 'ev' ? {ev: b.ev, nm: b.r, q: b.q} : b.tipo == 'midi' ? null : b.tipo == 'mao' ? (i => ({id: MAO_IDS[i], nm: 'M' + (i + 1), q: 'alt'}))(Math.max(0, MAO_IDS.findIndex(id => !ctlRowsOf(id).length))) : b.id ? {id: b.id, nm: b.r, q: b.q} : null;
@@ -8875,7 +8920,7 @@ svg.w .pf{pointer-events:stroke;cursor:pointer;touch-action:none}svg.w .pf:hover
   // pelo título ou pela imagem; a moldura, pelo nome dela: antes de 8 px é clique
   sh.addEventListener('pointerdown', e => {
     if (mov && mov.clique){ e.preventDefault(); e.stopPropagation(); if (e.button !== 0) soltaMov(true); return; }   // (clique-clique: o clique solta no pointerup)
-    if (e.button !== 0 || MIDI.learn || painel == 'lente' || !L || (mao && e.target.closest('.r')) || e.target.closest('[data-gx], [data-gm], .pn, .tg, input')) return;   // (27/12/2026) a caixa INTEIRA é a alça (era só o título e a imagem), também com a bancada aberta
+    if (e.button !== 0 || MIDI.learn || painel == 'lente' || !L || (mao && e.target.closest('.r')) || e.target.closest('[data-gx], [data-gm], [data-al], .pn, .tg, input')) return;   // (27/12/2026) a caixa INTEIRA é a alça (era só o título e a imagem), também com a bancada aberta
     const gh = e.target.closest('.mapa .gr h3'), pega = gh || e.target.closest('.mapa .bx[data-id]'), barra = !gh && !!e.target.closest('.bar'); if (!pega) return;
     const gi = gh ? +gh.parentNode.dataset.g : null, r = gh ? null : pega.dataset.id, es = escolhidas(), x0 = e.clientX, y0 = e.clientY, p0 = pontoMapa(e);
     seguir(ev => { if (!mov){ if (segura || puxa || Math.hypot(ev.clientX - x0, ev.clientY - y0) < ARRASTO_PX || (barra && Math.abs(ev.clientY - y0) < Math.abs(ev.clientX - x0)) || !L || !comecaMov(gh ? LY.doGr(L.E, L.E.gr[gi]) : es.length > 1 && es.includes(r) ? es : [r], gi, r, p0, false)) return; try { pega.setPointerCapture(e.pointerId); } catch (_){} }
@@ -8916,8 +8961,8 @@ svg.w .pf{pointer-events:stroke;cursor:pointer;touch-action:none}svg.w .pf:hover
       if (dx && !(p && (p.faz || p.limite && B.some(b => b.z != 1)))) for (let k = dx > 0 ? Math.max(...B.map(b => b.c)) + 2 : Math.min(...B.map(b => b.c)) - 1; k >= 1 && k < E.cols; k += dx){ const q = tenta({k}); if (q.faz){ p = q; d = {k}; break; } p = p || q; } }
     if (!p || !p.faz) return toast(p ? p.nao : 'já está na ponta'); const why = poePlano(ids, gi, d); if (why) toast(why); const b = foco && L.caixas[foco.id], rola = MAIN.querySelector('.rola'); if (b && rola) mostra(rola, b); }
   function arrumaMapa(){   // a paleta: as casas e as molduras saem; a ordem volta a ser a das faixas
-    let env = ''; for (const x of lastOverlays) if (x.cs){ delete x.cs; env = 'o'; }
-    let b = 0; for (const B of Object.values(lastBindings)) for (const x of (B && B.shaders) || []) if (x.cs){ delete x.cs; b = 1; } if (lastBindings[GRP_KEY]){ delete lastBindings[GRP_KEY]; b = 1; } if (b) env += 'b';
+    let env = ''; for (const x of lastOverlays) if (x.cs || x.lt){ delete x.cs; delete x.lt; env = 'o'; }
+    let b = 0; for (const B of Object.values(lastBindings)) for (const x of (B && B.shaders) || []) if (x.cs || x.lt){ delete x.cs; delete x.lt; b = 1; } if (lastBindings[GRP_KEY]){ delete lastBindings[GRP_KEY]; b = 1; } if (b) env += 'b';
     solto(); escol.clear(); selG = null; if (!env) return toast('o mapa já está na ordem das faixas'); dados(); pinSig = estru(); umPasso(() => mesa(env)); refaz(true); toast('o mapa voltou pra ordem das faixas (Ctrl+Z volta)'); }
   // ── GRUPO NOVO num passo (27/12/2026, "quero que seja fácil adicionar grupos, como de mix"): a caixa e a moldura dela. Os botões "+ MIX" e "+ EFEITOS" (ou A) = depois da caixa em
   // foco, já ligado; o "+" de uma casa vazia = naquela casa; o "+" do título de um grupo = mais uma caixa dentro dele
@@ -9000,7 +9045,7 @@ svg.w .pf{pointer-events:stroke;cursor:pointer;touch-action:none}svg.w .pf:hover
       const kt = E ? (li >= 0 ? {layer: true, key: E.key, i: li, n: 'opacity'} : null) : o.kn ? {key: u.key, j: u.j, n: o.kn} : null;
       t.ctrlItems = [['quem mexe aqui', 'L · um movimento, um evento (kick, caixa…) ou o MIDI', () => { foco = focoDe(id, x.ci); refaz(true); abrePal('mexe'); }],
         ...ctrlMenuItems(kt, o.id).filter(it => !(Array.isArray(it) && /^movimento/.test(it[0])))];   // (o movimento do canvas = o popover; aqui é o L)
-      t.ctrlHead = {t: E ? `entrada ${li + 1} de ${(G.nos[id] || {}).nm || id}` : `${x.k.n} · ${(G.nos[id] || {}).nm || id}`, d: ''}; }
+      t.ctrlHead = {t: E ? `entrada ${li < 0 ? '?' : nEnt(rowOf(E.key), li)} de ${(G.nos[id] || {}).nm || id}` : `${x.k.n} · ${(G.nos[id] || {}).nm || id}`, d: ''}; }
     moduleMenu(e, t);
   });
   new ResizeObserver(() => { if (on) refaz(true); }).observe(MAIN);
@@ -9016,6 +9061,7 @@ svg.w .pf{pointer-events:stroke;cursor:pointer;touch-action:none}svg.w .pf:hover
     ['[  ]', 'na bancada: fecha e abre a faixa do alvo em foco (Shift = 10)'],
     ['Enter', 'liga um efeito depois desta etapa (com a lente: abre a lista da linha — recebe de, a fonte, a entrada do mix —, no vídeo = ▶; na faixa: vai até o alvo; na bancada: até o alvo da linha, ou abre a lista)'], ['Shift+Enter', 'liga um efeito em paralelo (lê o mesmo que esta etapa)'], ['L', 'quem mexe aqui: liga um movimento, um evento (kick, caixa…) ou o MIDI no controle em foco (sem controle: na etapa)'], ['X', 'pausa o movimento do controle (na faixa: o escolhido)'],
     ['Del', 'apaga o que está escolhido: o cabo, as caixas, o ativador; num grupo, só a moldura (na lente e na bancada: solta o movimento da linha) · Ctrl+Z volta'], ['Shift+Del', 'solta o movimento do controle (na faixa: de todos os alvos do escolhido; na lente e na bancada: apaga a etapa ou o ativador)'], ['Ctrl+D', 'duplica a etapa em foco (sem fios)'], ['B (segurar)', 'dispara quem mexe no controle em foco, ou o escolhido na faixa: o botão (enquanto segura), o envelope, o evento'],
+    ['Ctrl+↑ ↓', 'numa entrada do mixer: traz pra frente, manda pra trás (em cima = na frente); leva junto a opacidade, a mistura e o movimento'],
     ['Alt+setas', 'muda de casa; ocupada = as duas trocam; com um grupo ou várias escolhidas, andam juntas'], ['Alt+Shift+← →', 'abre uma coluna'], ['Shift+setas', 'escolhe várias caixas (também Shift+clique, ou Shift e arrastar no fundo)'], ['Ctrl+G', 'agrupa as escolhidas'], ['G', 'escolhe o grupo desta caixa'], ['F2', 'nome do grupo'],
     ['Menu', 'o menu da etapa (ou Shift+F10, ou o direito do mouse na caixa; numa linha: o do controle)'], ['M', 'learn de um tiro no controle em foco; de novo = desiste'], ['Shift+M', 'sessão de learn (Esc ou SAIR saem)'],
     ['P', 'PRÉ: o mapa mostra e edita a PRÓXIMA; a SAÍDA segue no ar'], ['Espaço', 'GO: a PRÓXIMA vai pro ar'], ['.', 'blackout'], ['segurar letra', 'a cena daquela letra; tocar = a função da letra, se tiver'],
@@ -9225,7 +9271,7 @@ svg.w .pf{pointer-events:stroke;cursor:pointer;touch-action:none}svg.w .pf:hover
     const ce = lastScenes.map(c => ({tp: 'cena', t: `${c.name} → PRÓXIMA`, k: c.key ? `segure ${c.key.toUpperCase()} = no ar` : '', run: () => cueScene(c.name)}));
     ac.push({tp: 'cenas', t: 'a gaveta das cenas: criar, renomear, arquivo, cor da cena, transição', k: '', run: () => abreCenas(true)});
     if (lastOverlays.some(x => x.cs) || Object.values(lastBindings).some(B => ((B && B.shaders) || []).some(x => x.cs)))
-      ac.push({tp: 'mapa', t: 'arrumar o mapa: as caixas voltam pra ordem das faixas', k: '', run: arrumaMapa});
+      ac.push({tp: 'mapa', t: 'arrumar o mapa: as caixas e as letras voltam pra ordem das faixas', k: '', run: arrumaMapa});
     ac.push({tp: 'mapa', t: 'agrupar as caixas escolhidas', k: 'Ctrl+G', run: agrupa}, ...(L ? L.E.gr : []).map((g, i) => ({tp: 'grupo', t: g.t, k: '', run: () => escolheGr(i)})),
       ...TIPOS.map(t => ({tp: 'novo ativador', t: t.toLowerCase(), k: 'N na faixa', run: () => novoAt(t)})));
     const pe = Object.values(SKINS).map(S => ({tp: 'pele', t: S.nome, k: S.id === SK.id ? 'agora' : '', run: () => setSkin(S.id)}));   // (era o ⋯ do canvas)
@@ -9258,7 +9304,7 @@ svg.w .pf{pointer-events:stroke;cursor:pointer;touch-action:none}svg.w .pf:hover
     if (aj && !a0){ const rep = donoRepetido();
       OV.insertAdjacentHTML('beforeend', `<div class="aj"><div style="display:flex;justify-content:space-between"><b style="font-size:14px">TECLAS DO MAPA · cada uma com um dono só${rep ? ` <span style="color:var(--mal)">· REPETIDA: ${esc(rep)}</span>` : ''}</b><button data-a="aj">? fecha</button></div>
         <table><tr><th>tecla</th><th>faz</th></tr>${TECLAS.map(([k, t]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(t)}</td></tr>`).join('')}</table>
-        <p class="dim" style="margin-top:10px">O mouse faz tudo também. Caixa: arraste por qualquer parte dela até outra casa (numa barra: pra cima ou pra baixo move, de lado muda o valor) (ocupada = trocam; no corredor = abre uma coluna); sacuda pra soltar da corrente; 2 cliques abrem a lente; direito = o menu. Pinos: quadrado = sai, redondo = entra; arraste de um ao outro; a ponta ligada solta no vazio = tira o cabo; clique = a lista. Cabo: cada cor = de qual caixa a imagem sai; clique escolhe (Del tira, Enter põe um efeito no meio), arrastar leva a ponta mais perto. Barra: arraste muda o valor; o clique só escolhe, e no controle já escolhido põe o valor ali. Casa vazia: + cria um grupo ali. Faixa embaixo: clique num ativador = foco; de novo = na mão (arraste num controle, de onde até onde ele mexe; Esc larga); ▶ dispara; ▴ abre a bancada (a forma, o ritmo, os alvos; os pontos da curva se arrastam). Arrastar o chip até um controle também liga; a etiqueta do controle pra fora = solta; + cria. Grupo: arraste pelo nome, × apaga só a moldura. Fundo: arrastar move a tela, Shift+arrastar escolhe caixas; Ctrl+roda ou pinça = zoom.</p></div>`); }
+        <p class="dim" style="margin-top:10px">O mouse faz tudo também. Caixa: arraste por qualquer parte dela até outra casa (numa barra: pra cima ou pra baixo move, de lado muda o valor) (ocupada = trocam; no corredor = abre uma coluna); sacuda pra soltar da corrente; 2 cliques abrem a lente; direito = o menu. Pinos: quadrado = sai, redondo = entra; arraste de um ao outro; a ponta ligada solta no vazio = tira o cabo; clique = a lista. Cabo: cada cor = de qual caixa a imagem sai; clique escolhe (Del tira, Enter põe um efeito no meio), arrastar leva a ponta mais perto. Barra: arraste muda o valor; o clique só escolhe, e no controle já escolhido põe o valor ali. Entrada do mixer: arraste pelo ⠿ pra mudar a ordem; em cima = na frente. Casa vazia: + cria um grupo ali. Faixa embaixo: clique num ativador = foco; de novo = na mão (arraste num controle, de onde até onde ele mexe; Esc larga); ▶ dispara; ▴ abre a bancada (a forma, o ritmo, os alvos; os pontos da curva se arrastam). Arrastar o chip até um controle também liga; a etiqueta do controle pra fora = solta; + cria. Grupo: arraste pelo nome, × apaga só a moldura. Fundo: arrastar move a tela, Shift+arrastar escolhe caixas; Ctrl+roda ou pinça = zoom.</p></div>`); }
   }
   const TK = () => painel == 'qml' ? [['← →', 'ativador', ''], ['↑ ↓', 'linha', ''], ['− +', 'muda', ''], ['[ ]', 'faixa', ''], ['S', '+ controle', 'sai'], ['Enter', 'vai até o alvo', ''], ['X', 'pausa', 'pausa'], ['Del', 'solta', 'solta'], ['B', 'dispara', ''], ['Z', 'fecha a bancada', 'lente'], ['Q', 'volta pro mapa', 'qm'], ['Ctrl K', 'tudo', 'pal'], ['?', 'teclas', 'aj']]
     : mao ? [['letra', mao.l == 'fio' ? 'entra no cabo' : 'liga', ''], ['setas Enter', 'escolhe olhando', ''], ...(mao.pego ? [['Del', 'tira o cabo', '']] : []), ['Esc', 'desiste', '']]
@@ -9267,7 +9313,7 @@ svg.w .pf{pointer-events:stroke;cursor:pointer;touch-action:none}svg.w .pf:hover
     : escolhidas().length > 1 ? [['Alt+setas', 'move as escolhidas', ''], ['Ctrl+G', 'agrupa', 'agrupa'], ['Shift+setas', 'escolhe mais', ''], ['Del', 'apaga', 'apagaX'], ['Esc', 'sai', '']]
     : painel == 'qm' ? [['← →', 'ativador', ''], ['S', 'na mão', 'sai'], ['N', 'cria', 'novoAt'], ['Z', 'bancada', 'lente'], ['Enter', 'vai até o alvo', 'qmVai'], ['X', 'pausa', 'pausa'], ['Del', 'apaga', 'apagaB'], ['Shift+Del', 'solta', 'solta'], ['B', 'dispara', ''], ['↑', 'volta', 'qm'], ['Ctrl K', 'tudo', 'pal'], ['?', 'teclas', 'aj']]
     : [['setas', 'andam', ''], ['1–9', 'coluna', ''], ['− +', 'valor', ''], ['S', 'sai pra', 'sai'], ['E', 'entra de', 'entra'], ...(painel == 'lente' && (extraAtual() || (atual() && atual()._o.ent)) ? [['Enter', (extraAtual() || {}).t == 'video' ? '▶ da marca' : 'abre a lista', 'lista']] : [['Enter', 'novo depois', 'ligar']]), ['L', 'mexe aqui', 'mexe'],
-      ['Z', painel == 'lente' ? 'fecha a lente' : 'lente', 'lente'], ['Q', 'faixa', 'qm'], ['Alt+setas', 'muda de casa', ''], ['0', 'liga', 'liga0'], ['Del', 'apaga', 'apaga'], ['A', 'novo', 'novo'], ['M', MIDI.um ? 'desiste' : 'learn', 'learn'], ['P', PRE.quer ? 'sai do PRÉ' : 'PRÉ', 'pre'], ['Espaço', 'GO', 'go'], ['.', 'blackout', 'blk'], ['Ctrl K', 'tudo', 'pal'], ['?', 'teclas', 'aj']];
+      ['Z', painel == 'lente' ? 'fecha a lente' : 'lente', 'lente'], ['Q', 'faixa', 'qm'], ...(u => u && u.kind === 'mix' && u.L.length > 1 && u.L[foco.ci] ? [['Ctrl+↑↓', 'ordem', '']] : [])(unid()), ['Alt+setas', 'muda de casa', ''], ['0', 'liga', 'liga0'], ['Del', 'apaga', 'apaga'], ['A', 'novo', 'novo'], ['M', MIDI.um ? 'desiste' : 'learn', 'learn'], ['P', PRE.quer ? 'sai do PRÉ' : 'PRÉ', 'pre'], ['Espaço', 'GO', 'go'], ['.', 'blackout', 'blk'], ['Ctrl K', 'tudo', 'pal'], ['?', 'teclas', 'aj']];
   const tkH = () => TK().map(([k, t, a]) => `<button ${a ? `data-a="${a}"` : 'tabindex="-1" class="so"'}><kbd>${esc(k)}</kbd>${esc(t)}</button>`).join('');
   const LETRA = {z: () => act('lente'), q: () => act('qm'), x: () => act('pausa'), l: () => act('mexe'), s: () => act('sai'), e: () => act('entra'), i: () => act('nofio'), t: () => cicloF(), a: () => act('novo'), d: () => act('solta1'), g: () => act('grupo'), n: () => act('novoAt')};
   window.addEventListener('keydown', e => {
@@ -9283,6 +9329,7 @@ svg.w .pf{pointer-events:stroke;cursor:pointer;touch-action:none}svg.w .pf:hover
     const S4 = {ArrowLeft: ['esq', -1, 0], ArrowRight: ['dir', 1, 0], ArrowUp: ['cima', 0, -1], ArrowDown: ['baixo', 0, 1]}[k];
     if (S4 && e.altKey && !ctrl){ ok(); return empurra(S4[1], S4[2], e.shiftKey); }
     if (S4 && e.shiftKey && !ctrl && !painel){ ok(); return vaiPara(S4[0], true); }
+    if (S4 && S4[2] && ctrl && !e.altKey && !e.shiftKey){ ok(); return ordemTecla(S4[2]); }
     if (ctrl && !e.shiftKey && lk == 'g'){ ok(); return agrupa(); }
     if (ctrl && !e.shiftKey && lk == 'k'){ ok(); return act('pal'); }
     if (ctrl && !e.shiftKey && lk == 'd'){ ok(); return duplica(); }

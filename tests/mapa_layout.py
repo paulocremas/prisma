@@ -109,7 +109,7 @@ function real(g){
       if (no.nv == 1 && /^(cam|vid)$/.test(no.im)) ov.push({file: 'src:' + id, id}); else atomo(id, ant, no);
       ant = id; } }
   for (const [id, no] of Object.entries(g.nos)){ if (no.nv < 3) continue;
-    if (no.en) ov.push({kind: 'mix', id, layers: no.en.map(e => ({from: '@' + e.de}))});
+    if (no.en) ov.push({kind: 'mix', id, layers: no.en.map(e => ({from: '@' + e.de})).reverse()});   // (os dados vão de trás pra frente; na tela, em cima = na frente)
     else if (no.nv == 5) ov.push({kind: 'out', id, layers: no.de ? [{from: '@' + no.de}] : []});
     else atomo(id, no.de, no); }
   (g.soltos || []).forEach((s, i) => { const o = {file: '@-', dup: ++n, id: 'solto' + i}; ov.push(o); bd['@-#' + n] = {shaders: [{file: 'fx:' + s}]}; });
@@ -134,7 +134,7 @@ for (const [nome, fn] of [['pequena', C.cenaPequena], ['grande', C.cenaGrande], 
   volta.push({nome, erros});
   // veste com a roupa do clicável (os mesmos controles) e o mesmo botão: o layout tem de dar o MESMO mapa
   const G = veste(T, u => { const o = g.nos[u.row.id] || {}; return {nm: o.nm || u.file, im: o.im, cs: o.cs || [], inf: o.inf, infm: o.infm}; },
-    (u, x) => { const o = g.nos[u.row.id]; return {nm: o.en[x.i].nm, md: o.en[x.i].md, c: o.en[x.i].c}; });
+    (u, x) => { const o = g.nos[u.row.id]; const e = o.en[o.en.length - 1 - x.i]; return {nm: e.nm, md: e.md, c: e.c}; });
   resultados.push(Object.assign(varre('clicável:' + nome, G), {clicavel: 1}));
 }
 
@@ -159,8 +159,8 @@ for (const [nome, ov, bd] of entrada.reais){
 }
 /* 3. os casos raros do formato de verdade (cada um: o topo responde o que se espera, e o mapa monta) */
 const casos = [];
-const caso = (nome, ov, bd, espera) => { let erro = null, T;
-  try { T = topo(ov, bd, f => /Gera/.test(f) ? 'gerador' : ''); const x = espera(T.G, T.un); if (x !== true) erro = x || 'não bateu'; }
+const caso = (nome, ov, bd, espera, lt) => { let erro = null, T;
+  try { T = topo(ov, bd, f => /Gera/.test(f) ? 'gerador' : '', lt); const x = espera(T.G, T.un); if (x !== true) erro = x || 'não bateu'; }
   catch (e){ erro = 'ERRO ' + e.message; }
   if (!erro){ const G = veste(T, (u, r) => ({nm: r, cs: [{n: 'força', v: 50, q: 'mao', r: ''}]}), (u, x, de) => ({nm: de, md: 'normal', c: {n: 'opac.', v: 100, q: 'mao', r: ''}}));
     const R = varre('caso ' + nome, G); if (R.naoMonta || R.ruim.length) erro = 'mapa: ' + [...(R.naoMonta ? ['não monta'] : []), ...R.ruim].slice(0, 3).join(' | '); }
@@ -172,6 +172,11 @@ caso('solto lido vira raiz', [{file: '@-', dup: 1, id: 's'}, {kind: 'mix', id: '
   {'@-#1': at('Borrar')}, G => G.soltos.length == 0 && G.nos.A1 && G.nos.A1.nv == 1 && G.nos.M.en[0].de == 'A1' && G.nos.S1.de == 'M' || J(G));
 caso('fileira sem átomo passa adiante', [{file: 'cam', id: 'c'}, {file: '@c', dup: 1, id: 'p'}, {file: '@p', dup: 2, id: 'e'}, {kind: 'out', id: 'o', layers: [{from: '@e'}]}],
   {'@c#1': {shaders: []}, '@p#2': at('Matiz')}, G => J(G.faixas) == J([{l: 'A', etapas: ['A1', 'A2']}]) && G.nos.S1.de == 'A2' || J(G));
+caso('mixer: em cima = na frente (o último da lista)', [{file: 'a', id: 'a'}, {file: 'b', id: 'b'}, {file: 'c', id: 'c'}, {kind: 'mix', id: 'm', layers: [{from: '@a'}, {from: '@sumiu'}, {from: '@b'}, {from: '@c'}]}, {kind: 'out', id: 'o', layers: [{from: '@m'}]}], {},
+  (G, un) => J(un.M.L.map(x => [x.L.from, x.i])) == J([['@c', 3], ['@b', 2], ['@a', 0]]) && J(G.nos.M.en.map(e => e.de)) == J(['A1', 'B1', 'C1']) && un.A1.file == 'c' || J([G, un.M.L]));
+{ const lets = {a: 'A', b: 'B', d: 'B'};   // a letra é da caixa: c não tem (pega a 1ª livre), d repete a do b (fica com quem veio antes)
+  caso('a letra guardada não muda com a ordem', [{file: 'a', id: 'a'}, {file: 'b', id: 'b'}, {file: 'c', id: 'c'}, {file: 'd', id: 'd'}, {kind: 'mix', id: 'm', layers: ['a', 'd', 'b', 'c'].map(x => ({from: '@' + x}))}, {kind: 'out', id: 'o', layers: [{from: '@m'}]}], {},
+    (G, un) => J(G.nos.M.en.map(e => e.de + un[e.de].file)) == J(['C1c', 'B1b', 'D1d', 'A1a']) || J(G), u => lets[u.row.id]); }
 caso('saída vazia e mix vazio', [{file: 'cam', id: 'c'}, {kind: 'mix', id: 'm', layers: []}, {kind: 'out', id: 'o', layers: []}], {},
   G => G.nos.M && G.nos.S1 && !G.nos.S1.de || J(G));
 caso('átomo que lê a saída', [{file: 'cam', id: 'c'}, {kind: 'out', id: 'o', layers: [{from: '@c'}]}, {file: '@o', dup: 1, id: 'x'}], {'@o#1': at('Matiz')},
@@ -190,7 +195,7 @@ caso('cena antiga sem saída (migrate_graph)', entrada.antiga, {}, G => G.nos.S1
 /* 4. a CAIXA NOVA e as MUDANÇAS AO ACASO: uma mesa de mentira (fontes, efeitos, mixers, saídas) passando pelo topo de verdade a cada passo */
 const novas = [], acaso = {passos: 0, erros: [], recusas: 0, moveu: 0, novos: 0, grupos: 0};
 { const mesa = () => ({ov: [{file: 'cam', id: 'c'}, {file: 'vid', id: 'v'}, {file: '@c', dup: 1, id: 'e1'}, {file: '@e1', dup: 2, id: 'e2'}, {file: '@v', dup: 3, id: 'f1'},
-    {kind: 'mix', id: 'm', layers: [{from: '@e2'}, {from: '@f1'}]}, {file: '@m', dup: 4, id: 'g1'}, {kind: 'out', id: 'o', layers: [{from: '@g1'}]}, {kind: 'out', id: 'p', layers: [{from: '@e1'}]}], n: 4, gr: null});
+    {kind: 'mix', id: 'm', layers: [{from: '@f1'}, {from: '@e2'}]}, {file: '@m', dup: 4, id: 'g1'}, {kind: 'out', id: 'o', layers: [{from: '@g1'}]}, {kind: 'out', id: 'p', layers: [{from: '@e1'}]}], n: 4, gr: null});
   const lugar = {}, grafo = M => { const bd = {}; for (const o of M.ov) if (!o.kind && o.file[0] == '@') bd[o.file + '#' + o.dup] = {shaders: [{file: 'E', id: 'a_' + o.id}]};
     const T = topo(M.ov, bd, () => ''), id = r => T.un[r].row.id;
     const G = veste(T, (u, r) => ({nm: r, cs: u.kind === 'atom' ? [{n: 'força', v: 50, q: 'mao', r: ''}, ...(u.row.id > 'f' ? [{n: 'giro', v: 20, q: 'alt', r: 'LFO1'}] : [])] : [], ...(u.kind == 'mix' ? {inf: ['+']} : {}), ...(M.casa && M.casa[u.row.id] ? {casa: M.casa[u.row.id]} : {})}),
@@ -200,12 +205,12 @@ const novas = [], acaso = {passos: 0, erros: [], recusas: 0, moveu: 0, novos: 0,
   const caso2 = (nome, mexe, quer) => { const M = mesa(), a = grafo(M); grava(M, LY.casas(a.G), a.id); const antes = onde(M); mexe(M); const d = onde(M), x = quer(d, antes); novas.push({nome, erro: x === true ? null : JSON.stringify([x, antes, d])}); };
   const le = (M, id) => M.ov.find(o => o.id == id), novo = (M, id, de) => { M.ov.push({file: '@' + de, dup: ++M.n, id}); };
   caso2('gravar não muda nada', () => {}, (d, a) => JSON.stringify(d) == JSON.stringify(a));
-  caso2('no meio do fio e2 → mix: abre uma coluna entre os dois', M => { novo(M, 'n', 'e2'); le(M, 'm').layers[0].from = '@n'; }, (d, a) => d.n == '3,0' && d.e2 == a.e2 && d.m[0] == +a.m[0] + 1 || 'n devia ficar em 3,0');
+  caso2('no meio do fio e2 → mix: abre uma coluna entre os dois', M => { novo(M, 'n', 'e2'); le(M, 'm').layers[1].from = '@n'; }, (d, a) => d.n == '3,0' && d.e2 == a.e2 && d.m[0] == +a.m[0] + 1 || 'n devia ficar em 3,0');
   caso2('depois do último (g1): a coluna do lado', M => { novo(M, 'n', 'g1'); le(M, 'o').layers[0].from = '@n'; }, (d, a) => d.n == (+a.g1[0] + 1) + ',' + a.g1.slice(2) || d.n);
   caso2('em paralelo (lê a câmera, como e1): a mesma coluna, embaixo', M => novo(M, 'n', 'c'), (d, a) => d.n[0] == '1' && d.n != a.e1 && d.e1 == a.e1 || d.n);
   caso2('fonte nova: na coluna das fontes, embaixo', M => M.ov.push({file: 'foto', id: 'n'}), (d, a) => d.n == '0,2' || d.n);
   caso2('saída nova lendo o mix: na coluna das saídas', M => M.ov.push({kind: 'out', id: 'n', layers: [{from: '@m'}]}), (d, a) => d.n[0] == d.o[0] && new Set([d.n, d.o, d.p]).size == 3 || d.n);
-  caso2('apagar o efeito do meio: a coluna dele some', M => { M.ov = M.ov.filter(o => o.id != 'e2'); le(M, 'm').layers[0].from = '@e1'; }, (d, a) => d.m[0] == +a.m[0] - 1 || d.m);
+  caso2('apagar o efeito do meio: a coluna dele some', M => { M.ov = M.ov.filter(o => o.id != 'e2'); le(M, 'm').layers[1].from = '@e1'; }, (d, a) => d.m[0] == +a.m[0] - 1 || d.m);
   /* os LIMITES: o que a placa recusa (e por quê), e o que aceita */
   { const M = mesa(), {G, id} = grafo(M), E = LY.casas(G), de = i => Object.keys(E.cx).find(r => id(r) == i), ult = E.cols - 1 - E.cx[de('g1')].c, gi = E.gr.findIndex(g => g.t == 'EFEITOS A');
     const p = (i, d, g = null) => LY.plano(E, g == null ? [de(i)] : LY.doGr(E, E.gr[g]), g, d), lim = (nome, q, quer) => novas.push({nome: 'limite: ' + nome, erro: quer(q || {}) ? null : JSON.stringify(q)});

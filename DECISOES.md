@@ -1693,8 +1693,8 @@ caixa livre + soltar no fio (6b), toda caixa com as linhas com barra, cabeçalho
   abre a lente daquela caixa (o duplo clique agora foca a caixa antes; podia, porque o foco não mexe no layout).
 - **Faixas na ordem das entradas do mix** (`MAPA.topo`, sort estável pela 1ª entrada de cada faixa; depois a da saída; as letras seguem):
   fio cruzando nas cenas dele 309 → 116 vistas (sobra a faixa que entra 2× no mix, pela fonte direto e pelo fim). Ordenar pela entrada do FIM
-  da faixa piorou (fio por dentro de caixa na Zander): descartado. Efeito colateral: ligar algo no mix pode mudar a letra de uma faixa (as
-  letras sempre foram posicionais; os testes comparam pelo id do átomo).
+  da faixa piorou (fio por dentro de caixa na Zander): descartado. Efeito colateral: ligar algo no mix pode mudar a letra de uma faixa (até 29/12/2026: agora a letra é da caixa; as
+  letras eram posicionais; os testes comparam pelo id do átomo).
 - **Ctrl+K de novo fecha a paleta** (`7bfbcd3`).
 - **A conta da bateria** (`tudo.sh --lento --stress`, 5 falhas): o stress `escala` pegou o preço de toda caixa cheia — refazer o mapa de 150
   caixas 1,9 s (trava 450 ms) e 2 fps com o foco andando. 97% era o LAYOUT, e nele o `cruzes` (todo fio × todo fio) e o `livre` (todo trecho ×
@@ -1766,3 +1766,16 @@ caixa livre + soltar no fio (6b), toda caixa com as linhas com barra, cabeçalho
 - **Grupo num passo**: + MIX, + EFEITOS (ou `A`), o + da casa vazia, o + do título. Depois da caixa em foco, já ligado; se quem lê ela está no mesmo grupo, o grupo se divide e o novo
   fica no meio (`casaPra`).
 - Testes: `t6_cabo_escolhe`, `t6_clique_e_arrasto`, `t6_grupo_novo`.
+
+## 2026-12-27 — a ordem das entradas do mixer (pedido: "não ser possível reordenar a ordem dos itens no mixer… com botão + seta ou arrastando")
+- **Em cima = na frente, na tela.** Os textos já diziam isso, mas a caixa mostrava o contrário. Virou a TELA (`MAPA.topo`: `u.L` do mixer ao contrário), não os dados: `layers` segue de trás
+  pra frente, `slot` 0 = na frente, e o telão das cenas que existem não muda. As faixas seguem a ordem das entradas (regra de 23/12); as letras, desde 29/12, não (abaixo).
+- **`Ctrl+↑↓`** (não `Alt`: no mixer o foco está sempre numa entrada, e a caixa perderia o jeito de subir e descer), a alça **⠿** na caixa e na lente, e dois itens na lista da entrada.
+  O resto da caixa segue movendo a caixa. Com o cabo escolhido, `Ctrl+↑↓` leva a entrada dele.
+- **O pino leva os ajustes**: arrastar até outra entrada do mesmo mixer troca as duas inteiras (antes só a imagem trocava). Vindo de outra caixa, segue trocando só a imagem.
+- Tudo passa por `MAPAV.moveEnt`: a camada anda inteira (opacidade, mistura, liga/desliga, movimento; o MIDI vai pelo `from`) e o `slot` é renumerado. Motor e servidor não mudaram.
+- **Entrada nova = sempre atrás de todas** (`freeSlot`). Antes ela ocupava o vão de uma que saiu: tirar a da frente e ligar outra punha a nova na frente, cobrindo tudo no telão.
+- Número da entrada nos avisos (`nEnt`) = o da tela: 1 = em cima. Teste `t6_mixer_ordem`; a ordem no `tests/mapa_layout.py`.
+- **A letra é da caixa** (29/12/2026; substitui "as letras são posicionais", de 23/12): mudar a ordem no mixer não muda o nome de caixa nenhuma. A letra (`lt`) é gravada ao lado da
+  casa (`cs`), no mesmo momento (`poeCasas`). Faixa nova = a 1ª letra livre, também a de uma faixa apagada; corrente partida = o pedaço da fonte fica com a letra. Cena em que ninguém
+  mexeu segue a ordem das faixas, e "arrumar o mapa" volta a ela. O custo: no mixer as letras podem não descer em ordem (B, A, C). O número (A**2**) segue sendo o lugar na corrente.

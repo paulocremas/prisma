@@ -2468,6 +2468,127 @@ def t6_grupo_novo(c):
 
 
 @v6
+def t6_mixer_ordem(c):
+    """(27/12/2026, "não ser possível reordenar a ordem dos itens no mixer") em cima = na frente; Ctrl+↑↓, a alça ⠿ (na caixa e na lente), a lista da entrada e o pino
+    mudam a ordem; a entrada leva a opacidade, a mistura, o movimento e o MIDI; o foco e o cabo escolhido vão junto; na ponta nada muda; Esc desiste; um
+    Ctrl+Z por gesto; o resto da caixa ainda move a caixa; volta igual ao reabrir; mixer antigo sem `slot`; no PRÉ a cena do ar não muda."""
+    import dash_server as DS
+    _mapa_monta(c)
+    c.js("""const f = lastShaderList.find(f => /atomos\\/Matiz/.test(f)), src = lastOverlays.find(o => !o.kind && !isTapKey(o.file)), m = newMix('mix', null, [2000, 2000]); window.__mx = m.id; window.__ids = [];
+      for (let i = 0; i < 3; i++){ const n = newNode('@' + ensureRowId(src), [40, 9000 + i * 300], newModule(f)); __ids.push(n.id); entraNoMix(chKey(n), 0, rowById(m.id)); }
+      const L = f => rowById(__mx).layers.find(l => l.from === '@' + f); L(__ids[0]).opacity = 0.9; Object.assign(L(__ids[1]), {opacity: 0.5, blend: 'soma'}); L(__ids[2]).opacity = 0.2;
+      newCtl({ kind: 'lfo' }, [40, 2000]); linkLayerMv('+' + __mx, rowById(__mx).layers.indexOf(L(__ids[1])), ctlStore()[ctlStore().length - 1].id);
+      MIDI.scenes[activeScene] = {'cc/1/19': `lay:+${__mx}:@${__ids[1]}`}; saveMidi(); sendOverlays(true); MAPAV.refaz(true); return 1""")
+    time.sleep(1.2)
+    # E1..E3 = as entradas pela fileira de onde vêm (o rótulo muda); tela = de cima pra baixo; dados = de trás pra frente
+    c.js("window.__nome = f => 'E' + (1 + __ids.indexOf(f.slice(1))); window.__R = () => { const U = MAPAV.dados().T.un; return Object.keys(U).find(r => U[r].row.id === __mx); }; undoStack.length = 0; return 1")
+    R = c.js("return __R()")
+    tela = lambda: c.js("return MAPAV.dados().T.un[__R()].L.map(x => __nome(x.L.from)).join(' ')")
+    dados = lambda: c.js("return rowById(__mx).layers.map(L => __nome(L.from)).join(' ')")
+    slots = lambda: c.js("return rowById(__mx).layers.map(L => L.slot)")
+    leva = lambda: c.js("return JSON.stringify(rowById(__mx).layers.map(L => [__nome(L.from), L.opacity, L.blend || '', L.off || 0, ((L.mod || {}).opacity || {}).id || '']).sort())")
+    midi = lambda: c.js("return JSON.stringify(MIDI.scenes[activeScene])"); n_un = lambda: c.js("return undoStack.length")
+    casa = lambda: c.js("return MAPAV.estado().casas[__R()]"); aviso = lambda: c.js("return (document.getElementById('toast') || {}).textContent || ''")
+    foco = lambda: c.js("const d = MAPAV.dados(), x = d.foco.id === __R() && d.T.un[__R()].L[d.foco.ci]; return x ? __nome(x.L.from) : null")
+    def foca_e(nm, painel=None):
+        c.js(f"MAPAV.focaEm(__R(), MAPAV.dados().T.un[__R()].L.findIndex(x => __nome(x.L.from) === {json.dumps(nm)})); return 1"); time.sleep(0.3)
+        if c.js("return MAPAV.estado().painel") != painel:
+            tecm(c, 'z'); time.sleep(0.4)
+        assert c.js("return MAPAV.estado().painel") == painel
+    # (29/12/2026) a LETRA é da caixa: mudar a ordem não muda o nome de caixa nenhuma
+    c.js("window.__rot = () => { const U = MAPAV.dados().T.un; return JSON.stringify(Object.keys(U).map(r => [(U[r].kind === 'atom' ? U[r].it : U[r].row).id || U[r].key, r]).sort()); }; return 1")
+    rot = lambda: c.js("return __rot()"); L0, M0, N0 = leva(), midi(), rot()
+    def confere(quer, passo, quem=None):
+        assert rot() == N0, f'{passo}: a letra é da caixa, não muda com a ordem: {N0} → {rot()}'
+        assert tela() == quer and dados() == ' '.join(reversed(quer.split())) and slots() == [2, 1, 0], f'{passo}: tela {tela()} (devia {quer}), dados {dados()}, slots {slots()}'
+        assert leva() == L0, f'{passo}: a entrada devia levar opacidade, mistura e movimento: {L0} → {leva()}'
+        assert midi() == M0 and c.js("return Object.values(MIDI.scenes[activeScene]).every(id => midiAlvoExiste(id))"), f'{passo}: o MIDI devia ir junto: {midi()}'
+        if quem:
+            assert foco() == quem, f'{passo}: o foco devia seguir a entrada {quem}: {foco()}'
+    def volta(quer='E1 E2 E3', n=1):
+        assert n_un() == n, f'devia ser um passo só: {n_un()}'
+        c.js("undo(); return 1"); time.sleep(0.6); assert tela() == quer and leva() == L0, f'um Ctrl+Z devia voltar: {tela()}'
+        c.js("undoStack.length = 0; return 1")
+    confere('E1 E2 E3', 'no começo (a 1ª que entrou = na frente = em cima)')
+    # 1. o teclado, no mapa e na lente
+    foca_e('E1'); tecm(c, 'ArrowDown', mods=2); time.sleep(0.4); confere('E2 E1 E3', 'Ctrl+↓', 'E1')
+    volta(); foca_e('E3'); tecm(c, 'ArrowUp', mods=2); time.sleep(0.3); tecm(c, 'ArrowUp', mods=2); time.sleep(0.4); confere('E3 E1 E2', 'Ctrl+↑ duas vezes', 'E3')
+    n = n_un(); tecm(c, 'ArrowUp', mods=2); time.sleep(0.4); confere('E3 E1 E2', 'Ctrl+↑ na ponta', 'E3'); assert n == n_un() == 2 and 'já é a da frente' in aviso(), f'na ponta nada muda: {n_un()} {aviso()}'
+    c.js("undo(); undo(); undoStack.length = 0; return 1"); time.sleep(0.6)
+    foca_e('E2', 'lente'); tecm(c, 'ArrowDown', mods=2); time.sleep(0.4); confere('E1 E3 E2', 'Ctrl+↓ na lente', 'E2'); volta(); tecm(c, 'Escape'); time.sleep(0.3)
+    # 2. a alça, na caixa e na lente
+    onde_ = lambda sel: c.js(f"const b = MAPAV.sh.querySelector({json.dumps(sel)}).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]")   # (sem rolar: o mx de um ponto tirava o outro do lugar)
+    al = lambda i, onde='.bx': f'{onde} [data-al="{R}|{i}"]'
+    def puxa(a, b, **k):   # de alça a alça
+        mx(c, al(1, *a[1:])); a, b = onde_(al(*a)), onde_(al(*b)); c.drag([a, (a[0] + 3, a[1] + 12 * (1 if b[1] > a[1] else -1)), (b[0] + 4, b[1])], **k); time.sleep(0.6)
+    k0 = casa(); puxa((0,), (2,)); confere('E2 E3 E1', 'a alça de cima até embaixo', 'E1'); assert casa() == k0, 'a alça não pode mover a caixa'; volta()
+    puxa((2,), (0,)); confere('E3 E1 E2', 'a alça de baixo até em cima', 'E3'); volta()
+    puxa((0,), (2,), cancel=True); confere('E1 E2 E3', 'Esc no meio do arrasto'); assert n_un() == 0 and c.js("return activeDrag") == '', 'Esc não grava e solta o gesto'
+    a = mx(c, al(0)); c.drag([a, (a[0] + 2, a[1] + 3)]); time.sleep(0.4); confere('E1 E2 E3', 'um tremido na alça é clique'); assert c.js("return !!MAPAV.estado().pal"), 'o clique na alça = o do nome: a lista da entrada'
+    tecm(c, 'Escape'); time.sleep(0.3); foca_e('E1', 'lente'); puxa((0, '.le'), (1, '.le')); confere('E2 E1 E3', 'a alça na lente', 'E1')
+    assert c.js("return MAPAV.estado().painel") == 'lente', 'arrastar na lente não fecha ela'; volta(); tecm(c, 'Escape'); time.sleep(0.3)
+    # 3. a lista da entrada
+    foca_e('E2'); c.click(*mx(c, f'[data-en="{R}|1"] span')); time.sleep(0.4)
+    its = c.js("return MAPAV.palItens().filter(x => x[0] === 'ordem').map(x => x.slice(1))"); assert its == [['trazer pra frente', 'Ctrl+↑'], ['mandar pra trás', 'Ctrl+↓']], its
+    c.send('Input.insertText', text='trazer pra frente'); time.sleep(0.3); tecm(c, 'Enter'); time.sleep(0.5); confere('E2 E1 E3', 'a lista', 'E2'); volta()
+    c.click(*mx(c, f'[data-en="{R}|0"] span')); time.sleep(0.4); assert c.js("return MAPAV.palItens().filter(x => x[0] === 'ordem').length") == 1, 'na da frente só dá pra mandar pra trás'; tecm(c, 'Escape'); time.sleep(0.3)
+    # 4. o pino: as duas trocam, com os ajustes; no pino livre do mesmo mixer nada muda
+    pino = lambda i: f'.pn[data-in="{R}|{i}"]'
+    for ate, quer in ((2, 'E3 E2 E1'), (3, 'E1 E2 E3')):
+        mx(c, pino(1)); a, b = onde_(pino(0)), onde_(pino(ate)); c.drag([a, (a[0] - 6, a[1] + 14), b]); time.sleep(0.6); confere(quer, f'o pino 0 até o {ate}')
+        if ate == 2: volta()
+        else: assert n_un() == 0, 'no pino livre do mesmo mixer nada muda'
+    # 5. o cabo escolhido: Ctrl+↑↓ leva a entrada dele, e ele segue escolhido
+    foca_e('E1'); tecm(c, 't'); time.sleep(0.4); de = lambda: c.js("const e = MAPAV.sh.querySelector('.fs b'); if (!e) return null; const U = MAPAV.dados().T.un; return __nome('@' + U[e.textContent.split(' ')[0]].row.id)")
+    q = de(); assert q == 'E1', q; tecm(c, 'ArrowDown', mods=2); time.sleep(0.5); confere('E2 E1 E3', 'Ctrl+↓ com o cabo escolhido'); assert de() == 'E1', f'o cabo escolhido devia ser o mesmo: {de()}'
+    tecm(c, 'Escape'); time.sleep(0.2); volta()
+    # 6. entrada nova = atrás de todas, também depois de tirar a da frente
+    foca_e('E1'); c.js("const u = MAPAV.dados().T.un[__R()]; unplug({key: u.key, port: 'L', idx: u.L[0].i}); entraNoMix(chKey(rowById(__ids[0])), 0, rowById(__mx)); return 1"); time.sleep(0.6)
+    assert tela() == 'E2 E3 E1', f'a que entra por último nasce embaixo (atrás): {tela()}'; c.js("undo(); undo(); undoStack.length = 0; return 1"); time.sleep(0.6); assert tela() == 'E1 E2 E3', tela()
+    # 7. o resto da caixa ainda move a caixa (pelo nome da entrada)
+    a = mx(c, f'[data-en="{R}|0"] span'); d = c.js("const L = MAPAV.dados().L; return (L.Y[1] - L.Y[0]) * MAPAV.estado().vista.z"); s = -1 if k0[1] else 1
+    c.drag([a, (a[0] + 2, a[1] + 14 * s), (a[0] + 2, a[1] + d * s)]); time.sleep(0.6); assert casa() != k0 and tela() == 'E1 E2 E3', f'arrastar pelo nome devia mover a caixa: {k0} → {casa()}'
+    c.js("undo(); undoStack.length = 0; return 1"); time.sleep(0.6)
+    # 8. no PRÉ: só a PRÓXIMA muda
+    a0 = c.js("return activeScene"); cenas_do_pre(c, 'or-a', 'or-b')
+    try:
+        ar = lambda: json.dumps([DS._state['overlays'], DS._state['bindings']], sort_keys=True); m0 = ar()
+        c.js("cueScene('or-b'); return 1"); time.sleep(0.4); c.js("preLiga(true); return 1"); time.sleep(0.8); assert c.js("return PRE.cena") == 'or-b'
+        foca_e('E1'); tecm(c, 'ArrowDown', mods=2); time.sleep(0.8); assert tela() == 'E2 E1 E3' and ar() == m0, 'no PRÉ a cena do ar não pode mudar'
+        c.js("preLiga(false); return 1"); time.sleep(0.8); assert tela() == 'E1 E2 E3', 'a do ar volta como estava'
+    finally:
+        tira_cenas(c, a0, 'or-a', 'or-b')
+    # 9. reabrir = como estava
+    foca_e('E1'); tecm(c, 'ArrowDown', mods=2); time.sleep(1.0); ids = c.js("return [__mx, ...__ids]")
+    quer = [['@' + ids[3], 2], ['@' + ids[1], 1], ['@' + ids[2], 0]]
+    no = lambda: [[l['from'], l['slot']] for l in next(o for o in DS._state['overlays'] if o.get('id') == ids[0])['layers']]; assert no() == quer, f'no servidor: {no()}'
+    c.send('Page.reload'); time.sleep(1.5)
+    for _ in range(40):
+        if c.js(f"return typeof MAPAV !== 'undefined' && MAPAV.on && !!rowById({json.dumps(ids[0])})"): break
+        time.sleep(0.15)
+    r = c.js(f"const U = MAPAV.dados().T.un, m = Object.values(U).find(u => u.row.id === {json.dumps(ids[0])}); return m.L.map(x => x.L.from)")
+    assert r == [q for q, _ in reversed(quer)], f'reabrindo: {r}'
+    c.js("window.__ids = %s; window.__R = () => { const U = MAPAV.dados().T.un; return Object.keys(U).find(r => U[r].row.id === __ids[0]); }; window.__rot = () => { const U = MAPAV.dados().T.un; return JSON.stringify(Object.keys(U).map(r => [(U[r].kind === 'atom' ? U[r].it : U[r].row).id || U[r].key, r]).sort()); }; return 1" % json.dumps(ids))
+    assert rot() == N0, f'reabrindo, a letra devia ser a mesma: {N0} → {rot()}'
+    # a letra de uma faixa apagada fica livre: as outras não mudam, e a faixa nova pega a 1ª livre; "arrumar o mapa" põe as letras na ordem do mixer
+    letras = lambda: dict(c.js("const U = MAPAV.dados().T.un; return Object.keys(U).filter(r => __ids.slice(1).includes(U[r].row.id)).map(r => [U[r].row.id, r])"))
+    l0 = letras(); tira = ids[1]
+    c.js("undoStack.length = 0; const k = chKey(rowById(%s)), n = rowById(%s); lastOverlays = lastOverlays.filter(o => o !== n); for (const o of lastOverlays) if (o.layers) o.layers = o.layers.filter(L => L.from !== '@' + n.id); delete lastBindings[k]; mesa('ob'); MAPAV.refaz(true); return 1" % ((json.dumps(tira),) * 2)); time.sleep(0.8)
+    l1 = letras(); assert l1 == {k: v for k, v in l0.items() if k != tira}, f'apagar uma faixa não muda a letra das outras: {l0} → {l1}'
+    c.js("const f = lastShaderList.find(f => /atomos\\/Matiz/.test(f)), src = lastOverlays.find(o => !o.kind && !isTapKey(o.file)), n = newNode('@' + ensureRowId(src), [40, 9900], newModule(f)); __ids.push(n.id); entraNoMix(chKey(n), 0, rowById(__ids[0])); mesa('ob'); MAPAV.refaz(true); return 1"); time.sleep(0.8)
+    l2 = letras(); novo = next(k for k in l2 if k not in l1); assert {k: v for k, v in l2.items() if k != novo} == l1 and l2[novo] == l0[tira], f'a faixa nova pega a letra livre: {l0} → {l2}'
+    ordem = c.js("return MAPAV.dados().T.un[__R()].L.map(x => x.L.from.slice(1))")
+    tecm(c, 'k', mods=2); time.sleep(0.3); c.send('Input.insertText', text='arrumar o mapa'); time.sleep(0.3); tecm(c, 'Enter'); time.sleep(0.8)
+    l3 = letras(); assert [l3[i] for i in ordem] == sorted(l3.values()), f'"arrumar o mapa" põe as letras na ordem do mixer: {ordem} {l3}'
+    c.js("undo(); return 1"); time.sleep(0.6); assert letras() == l2, f'Ctrl+Z devolve as letras: {l2} → {letras()}'
+    # 10. mixer de cena antiga, sem `slot`: vale a ordem da lista
+    r = c.js(f"""const m = rowById({json.dumps(ids[0])}); delete m.jacks; for (const L of m.layers) delete L.slot; sendOverlays(true); MAPAV.refaz(true); const U = MAPAV.dados().T.un, R = Object.keys(U).find(r => U[r].row === m);
+      MAPAV.focaEm(R, 0); return U[R].L.map(x => x.L.from)"""); time.sleep(0.4); tecm(c, 'ArrowDown', mods=2); time.sleep(0.5)
+    d = c.js(f"return rowById({json.dumps(ids[0])}).layers.map(L => [L.from, L.slot ?? null])"); assert d == [[r[2], None], [r[0], None], [r[1], None]], f'mixer antigo: {r} → {d}'
+    c.js("MIDI.scenes = {}; MIDI.gone = []; saveMidi(); return 1")
+
+
+@v6
 def t6_faixa_bancada(c):
     """(27/12/2026, "A é muito boa… C dentro é boa, não se esqueça das configs de ADSR") a FAIXA com a onda viva e a BANCADA dentro dela: clique no chip =
     foco, de novo = NA MÃO (arrastar num controle liga, de onde até onde; continua na mão; Esc larga); ▴ ou Z abre a bancada SEM véu, o mapa encolhe e
@@ -2825,7 +2946,7 @@ def t6_mapa_lente(c):
         tecm(c, 'z'); time.sleep(0.3)
         lente(mx[0], mx[2])
         assert c.js("return MAPAV.sh.querySelectorAll('.le [data-ea=\"olho\"]').length") == mx[3], 'cada entrada do mix devia ter a linha dela com liga/desliga'
-        f0 = c.js(f"return rowOf({json.dumps(mx[1])}).layers[0].from")
+        f0 = c.js(f"return rowOf({json.dumps(mx[1])}).layers.slice(-1)[0].from")   # (a 1ª linha = a da frente = a última da lista)
         foto('3-mix')
         Lf = lambda: c.js(f"return rowOf({json.dumps(mx[1])}).layers.find(L => L.from === {json.dumps(f0)}) || null")
         tecm(c, '0', 'Digit0', 48); time.sleep(0.3)

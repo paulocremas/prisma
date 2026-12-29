@@ -269,7 +269,8 @@
     <li><b>Mover uma caixa</b>: arraste por qualquer parte dela (até 8 px é clique; numa barra, para cima ou para baixo move e de lado muda o valor). Ela só cai em casa marcada: vazia, ela muda; ocupada, as
       duas <b>trocam</b>; no corredor entre duas colunas, abre uma coluna. Coluna ou linha vazia some sozinha. Nenhuma ligação muda, e o mapa volta assim
       ao reabrir. Sem segurar o clique: direito › <b>mover</b>, ou <kbd>Alt</kbd>+setas. <kbd>Esc</kbd> no meio desiste. <b>Sacudir</b> uma caixa solta ela da
-      corrente; solta em cima de um cabo, ela entra ali. Na paleta, <b>arrumar o mapa</b> volta à ordem automática.</li>
+      corrente; solta em cima de um cabo, ela entra ali. Na paleta, <b>arrumar o mapa</b> volta à ordem automática.
+      A letra de uma caixa (A1, B1…) não muda quando você troca a ordem no mixer; <b>arrumar o mapa</b> põe as letras em ordem de novo.</li>
     <li><b>Grupos</b>: uma moldura com nome em volta de um retângulo de casas; quem está dentro é do grupo. <kbd>Shift</kbd>+arrastar no fundo (ou
       <kbd>Shift</kbd>+setas) escolhe caixas e <kbd>Ctrl</kbd>+<kbd>G</kbd> agrupa. <kbd>G</kbd> escolhe o grupo da caixa em foco: arraste o nome ou use
       <kbd>Alt</kbd>+setas para levar tudo junto, <kbd>F2</kbd> troca o nome, <b>×</b> apaga só a moldura.</li>
@@ -570,11 +571,11 @@
   <div class="ver">Ver também: <a href="#tres">Imagem, sinal e evento</a><a href="#mixer">Mixer</a><a href="#quadro">Um quadro</a></div>
 </article>
 
-<article id="mixer" data-g="Imagem" data-t="Mixer" data-k="camada entrada opacidade blend mistura modo normal soma tela multiplicar diferença ligada desligada mais entrada entrar no mix">
+<article id="mixer" data-g="Imagem" data-t="Mixer" data-k="camada entrada opacidade blend mistura modo normal soma tela multiplicar diferença ligada desligada mais entrada entrar no mix ordem frente trás reordenar">
   <div class="crumb">Imagem</div>
   <h1>Mixer</h1>
   <p class="um">Junta quantas imagens você quiser em <b>camadas</b> (sem limite de entradas). Mora na coluna 3 do mapa; cada entrada é uma linha com a opacidade, o botão
-  <b>ligada/desligada</b>, a <b>mistura</b> e de onde ela vem. A de cima fica na frente.</p>
+  <b>ligada/desligada</b>, a <b>mistura</b> e de onde ela vem. A de cima fica na <b>frente</b>; a que você liga agora entra embaixo, atrás de todas.</p>
   <h2>Duas fontes ou mais: um mixer antes dos efeitos</h2>
   <p>Uma <a href="#fontes">fonte</a> é um arquivo só. Para usar mais de uma, ponha cada uma numa entrada do mixer; a corrente de efeitos sai do
   mixer e vale para todas: <b>fonte + fonte → mixer → efeitos → saída</b>.</p>
@@ -600,11 +601,14 @@
   <details><summary>Como ligo, desligo, troco ou tiro uma entrada?</summary><p>Clique no nome dela, na caixa do mixer. Ou, na lente, os botões da linha da entrada (<b>ligada</b>,
   <b>mistura ▾</b>, <b>recebe de ▾</b>), ou <kbd>Enter</kbd> nela: a lista com desligar, as 5 misturas, de onde vem e tirar. <kbd>0</kbd> numa entrada
   liga e desliga <b>só ela</b>.</p></details>
+  <details><summary>Como mudo a ordem?</summary><p>Arraste a entrada pelo <b>⠿</b>, ao lado do nome dela, na caixa ou na lente (<kbd>Esc</kbd> desiste). Pelo teclado:
+  <kbd>Ctrl</kbd>+<kbd>↑</kbd> traz pra frente, <kbd>Ctrl</kbd>+<kbd>↓</kbd> manda pra trás. Na lista da entrada (clique no nome) estão os dois também. Arrastar o
+  <b>pino</b> dela até o de outra entrada do mesmo mixer troca as duas. A opacidade, a mistura, o movimento e o MIDI vão junto.</p></details>
   <details><summary>Como faço uma camada entrar e sair na batida?</summary><p><kbd>L</kbd> na entrada › um <a href="#eventos">evento</a>
   ("kick → a entrada entra e sai"). O <kbd>L</kbd> também liga um movimento na opacidade dela (abaixa, pulsa, respira…).</p></details>
   <details class="dentro"><summary>Por dentro</summary><p>No motor, um mixer é um nó <code>{kind: 'mix'}</code>; cada camada é
   <code>{from, opacity, blend, off, mod, acao, rect}</code>. A mistura acontece em <code>mix_node</code>, em RGBA pré-multiplicado. No mapa:
-  <code>entradaPal</code> (a lista da entrada), <code>maisEntrada</code>, <code>entraNoMix</code>, <code>toggleLayer</code>.</p></details>
+  <code>moveEnt</code> (a ordem; na lista <code>layers</code> a da frente é a última, <code>slot</code> 0), <code>entradaPal</code> (a lista da entrada), <code>maisEntrada</code>, <code>entraNoMix</code>, <code>toggleLayer</code>.</p></details>
   <div class="ver">Ver também: <a href="#saida">Saída</a><a href="#eventos">Eventos</a></div>
 </article>
 
@@ -1211,6 +1215,7 @@
     <tr><td><kbd>−</kbd> <kbd>=</kbd></td><td>muda o valor do controle em foco (Shift = de 10 em 10); numa escolha, troca a opção</td></tr>
     <tr><td><kbd>1</kbd> a <kbd>5</kbd> · <kbd>0</kbd></td><td>pula pra coluna daquele número (<kbd>6</kbd> a <kbd>9</kbd> também, se houver) · liga e desliga a etapa, como o ■ do título (numa entrada do mix ou da saída: só a entrada)</td></tr>
     <tr><td><kbd>S</kbd> · <kbd>E</kbd> · <kbd>I</kbd> · <kbd>D</kbd></td><td>liga a saída · escolhe o que entra · põe a caixa no meio de um cabo (cada destino ganha uma letra: aperte e ligou) · solta a caixa da corrente, que se fecha</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>↑</kbd> <kbd>↓</kbd></td><td>numa entrada do <a href="#mixer">mixer</a>: traz pra frente, manda pra trás</td></tr>
     <tr><td><kbd>Alt</kbd>+setas · <kbd>G</kbd> · <kbd>Ctrl</kbd>+<kbd>G</kbd> · <kbd>F2</kbd></td><td>muda a caixa de casa (ocupada = trocam) · escolhe o grupo · agrupa as escolhidas (<kbd>Shift</kbd>+setas escolhe) · o nome do grupo</td></tr>
     <tr><td><kbd>Z</kbd> · <kbd>Q</kbd></td><td>a lente da etapa · quem mexe: um bloco por fonte de movimento (cada alterador, o botão, o ADSR, o MIDI, cada evento e a MÃO); ← → escolhe, Enter vai até o alvo</td></tr>
     <tr><td><kbd>Z</kbd> numa etapa</td><td>a lente: os controles e, embaixo, de onde vem a imagem (“recebe de”: as saídas que cabem ali; o que vem depois aparece como laço), cada entrada do mix (ligada, mistura, de onde vem; “+ entrada”), a fonte (o nome abre a lista: câmeras, telas, mídia), o vídeo (a barra com a marca do ▶ e o lugar agora; ▶ ‖ ⇄ ▶▶) e o fundo da imagem. Enter abre a lista da linha</td></tr>
